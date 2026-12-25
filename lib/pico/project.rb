@@ -2,9 +2,9 @@ require "yaml"
 
 module Pico
   class Project
-    TARGETS = %w[host rp2040 esp32 darwin].freeze
+    TARGETS = %w[host rp2040 esp32 darwin]
 
-    attr_reader :root, :name, :target, :source, :revision
+    attr_reader :root, :target, :version
 
     def self.find(dir)
       root = File.expand_path(dir)
@@ -19,25 +19,24 @@ module Pico
 
     def initialize(root)
       @root = root
-      settings = YAML.safe_load_file(path("pico.yml"))
-      picoruby = settings.is_a?(Hash) && settings["picoruby"]
-      unless picoruby.is_a?(Hash) && settings["name"] && picoruby["source"] && picoruby["revision"]
-        raise Error, "pico.yml に name と picoruby.source と picoruby.revision が要ります"
-      end
-      @name = settings["name"]
+      settings = YAML.load(File.read(path("pico.yml")))
+      settings = {} unless settings.is_a?(Hash)
       @target = settings["target"]
+      @version = settings["picoruby"]
       raise Error, "pico.yml の target は #{TARGETS.join(" / ")} のどれかです: #{@target.inspect}" unless TARGETS.include?(@target)
-
-      @source = picoruby["source"]
-      @revision = picoruby["revision"].to_s
-    rescue Psych::Exception => e
-      raise Error, "pico.yml を読めません: #{e.message}"
+      # 4.1 と書くと YAML は小数として読む
+      unless @version.is_a?(String) && @version.match?(/\A\d+\.\d+\.\d+\z/)
+        raise Error, "pico.yml の picoruby は 4.1.0 のように3つの数字で書きます: #{@version.inspect}"
+      end
     end
 
     def path(*parts) = File.join(@root, *parts)
     def lock_path = path("pico.lock")
     def build_config = path("build_config", "host.rb")
-    def vm = path(".pico", "picoruby", "build", "host", "bin", "picoruby")
-    def picorake = path(".pico", "picoruby", "build", "host", "bin", "picorake")
+    def build_config? = File.file?(build_config)
+    def gemfile? = File.file?(path("Gemfile"))
+
+    # project の .rb を require できるようにする場所
+    def load_path(*names) = names.map { |name| path(name) }.select { |dir| File.directory?(dir) }
   end
 end

@@ -1,5 +1,3 @@
 name: __name__
 target: host        # host / rp2040 / esp32 / darwin
-picoruby:
-  source: https://github.com/picoruby/picoruby.git
-  revision: 9ac66c5331ae190e65ebe9051c4c80fd7b3fc84a   # commit (40桁)、tag、branch。変えたら pico lock
+picoruby: 4.1.0

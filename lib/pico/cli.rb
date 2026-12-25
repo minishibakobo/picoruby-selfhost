@@ -1,21 +1,18 @@
 require "etc"
-require "optparse"
-require "tmpdir"
 
 module Pico
   class CLI
     USAGE = <<~TEXT
       使い方:
         pico new NAME               project を作る
-        pico lock                   pico.yml と build_config/host.rb から pico.lock を書き直す
-        pico build                  pico.yml の target 向けに build する
-        pico run FILE [ARGS]        target で FILE を動かす (rp2040 / esp32 は FILE [SECONDS])
-        pico test [FILTER] [-j N]   ホストの VM でテストを回す
-        pico flash                  板に焼く
-        pico console                target の shell を開く
-        pico rake [ARGS]            Rakefile の task を picorake で回す
+        pico run FILE [ARGS]        動かす (rp2040 / esp32 は FILE [SECONDS])
+        pico test [FILTER] [-j N]   テストを並列に回す
+        pico console                picoirb を開く
+        pico build                  build_config/host.rb や Gemfile を足した時に build する
+        pico lock                   pico.lock を書き直す
+        pico flash                  板に焼く (rp2040 / esp32)
     TEXT
-    RUN_TESTS = File.expand_path("vm/run_tests.rb", __dir__)
+    LIB = File.expand_path(__dir__)
 
     def initialize(shell: Shell.new, dir: Dir.pwd, env: ENV, platform: RUBY_PLATFORM)
       @shell = shell
@@ -26,114 +23,152 @@ module Pico
 
     def run(argv)
       command, *args = argv
+      usage_error if %w[build lock console flash].include?(command) && !args.empty?
       case command
       when "new" then create(args)
-      when "lock" then no_args(args) { lock }
-      when "build" then no_args(args) { build }
       when "run" then run_file(args)
       when "test" then test(args)
-      when "flash" then no_args(args) { target.flash }
-      when "console" then no_args(args) { target.console }
-      when "rake" then rake(args)
+      when "console" then host? ? console : target.console
+      when "build" then host? ? build : target.build
+      when "lock" then lock
+      when "flash" then host? ? raise(Error, "target host には焼く相手がありません") : target.flash
       when "help", "--help", "-h" then puts USAGE
       else usage_error
       end
       0
     rescue Error => e
-      warn "pico: #{e.message}"
+      $stdout.flush
+      $stderr.puts "pico: #{e.message}"
       e.status
-    rescue Interrupt
-      130
     end
 
     private
 
-    def usage_error = raise(Error.new(USAGE, status: 2))
-
-    def no_args(args)
-      usage_error unless args.empty?
-      yield
-    end
-
+    def usage_error = raise(Error.new(USAGE, 2))
     def project = @project ||= Project.find(@dir)
-    def checkout = @checkout ||= Checkout.new(project, @shell)
+    def host? = project.target == "host"
     def target = Targets.for(project, @shell, env: @env, platform: @platform)
+    def host_build = HostBuild.new(project, @shell)
 
     def create(args)
       usage_error unless args.size == 1
       name = args.first
       Scaffold.new(name, @dir).create.each { |file| puts "  #{name}/#{file}" }
-      puts <<~TEXT
-
-        次にすること:
-          cd #{name}
-          pico test          # 初回は PicoRuby の取得と build で数分かかる
-          pico build         # main.rb を動かす VM を作る (初回は数分)
-          pico run main.rb
-      TEXT
+      puts "\n次にすること:\n  cd #{name}\n  pico run main.rb\n  pico test"
     end
 
-    def lock
-      revision = checkout.resolve(project.source, project.revision)
-      checkout.fetch(project.source, revision)
-      checkout.build(revision)
-      File.write(project.lock_path, checkout.record(project.source, revision).dump)
-      puts "pico.lock を書きました"
-    end
-
-    # ロックと設定の食い違いは、時間のかかる取得と build の前に見つける
     def locked
       lock = Lock.load(project.lock_path)
-      pinned = project.revision.match?(Checkout::SHA)
-      if project.source != lock.source || (pinned && project.revision != lock.revision)
-        raise Error, "pico.yml の PicoRuby が pico.lock と違います。pico lock を回してください"
-      end
-      lock
+      return lock if lock.version == project.version
+
+      raise Error, "pico.yml の PicoRuby (#{project.version}) が pico.lock (#{lock.version}) と違います。pico lock を回してください"
     end
 
-    def build_vm(lock)
-      checkout.fetch(lock.source, lock.revision)
-      checkout.build(lock.revision)
-      differences = lock.differences(checkout.record(lock.source, lock.revision))
-      return if differences.empty?
+    # C 拡張を足した project は自分の VM、それ以外は pico を動かしている PicoRuby をそのまま使う
+    def vm(lock) = VM.verify(project.build_config? ? host_build.vm(lock) : RbConfig.ruby, lock, @shell)
 
-      raise Error, "build に使ったものが pico.lock と違います。意図した変更なら pico lock を回してください\n  #{differences.join("\n  ")}"
-    end
-
-    def build
-      lock = locked
-      build_vm(lock) if target.host?
-      target.build(lock)
-    end
+    def include_mrblib = project.load_path("mrblib").flat_map { |dir| ["-I", dir] }
 
     def run_file(args)
       file, *rest = args
       usage_error if file.nil?
-      target.run(file, rest)
+      return target.run(file, rest) unless host?
+
+      path = File.expand_path(file, @dir)
+      raise Error, "#{file} がありません" unless File.file?(path)
+
+      if project.gemfile?
+        @shell.exec("bundle", "picoruby", "exec", "ruby", *include_mrblib, path, *rest, env: bundler_env, chdir: @dir)
+      else
+        @shell.exec(vm(locked), *include_mrblib, path, *rest, chdir: @dir)
+      end
+    end
+
+    def console
+      # picoirb が使う IRB の gem は、入れた PicoRuby にだけ付いてくる
+      irb = File.join(File.dirname(VM.verify(RbConfig.ruby, locked, @shell)), "picoirb")
+      @shell.exec(irb, *include_mrblib, chdir: @dir)
+    end
+
+    def build
+      return puts("build するものはありません") unless project.build_config? || project.gemfile?
+
+      if project.build_config?
+        lock = locked
+        host_build.build(lock)
+        VM.verify(host_build.vm(lock), lock, @shell)
+        differences = lock.differences(Lock.default.gems.merge(host_build.gems))
+        unless differences.empty?
+          raise Error, "build に使った gem が pico.lock と違います。意図した変更なら pico lock を回してください\n  #{differences.join("\n  ")}"
+        end
+      end
+      if project.gemfile?
+        env = bundler_env
+        @shell.run("bundle", "install", env: env, chdir: project.root)
+        @shell.run("bundle", "picoruby", "build", env: env, chdir: project.root)
+      end
+    end
+
+    # picoruby-bundler は自分の VM を作る。PICORUBY があるとそちらを使ってしまう
+    def bundler_env = CRuby.env(@shell, project.root, @env).merge("PICORUBY" => nil)
+
+    def lock
+      default = Lock.default
+      tag = "refs/tags/#{project.version}"
+      # 注釈付き tag は ^{} の行が commit を指すので先に見る
+      refs = @shell.capture("git", "ls-remote", default.source, "#{tag}^{}", tag).lines.map { |line| line.split.reverse }.to_h
+      revision = refs["#{tag}^{}"] || refs[tag]
+      raise Error, "PicoRuby に #{project.version} という版はありません" if revision.nil?
+
+      picoruby = { "version" => project.version, "source" => default.source, "revision" => revision }
+      fresh = Lock.new(picoruby, default.gems)
+      if project.build_config?
+        host_build.build(fresh)
+        fresh = Lock.new(picoruby, default.gems.merge(host_build.gems))
+      end
+      File.write(project.lock_path, fresh.dump)
+      puts "pico.lock を書きました"
     end
 
     def test(args)
-      jobs = Etc.nprocessors
-      filters = OptionParser.new { |options| options.on("-j N", Integer) { |n| jobs = n } }.parse(args)
-      usage_error if filters.size > 1 || jobs < 1
-      if Dir[project.path("test", "**", "*_test.rb")].none? { |file| File.basename(file).include?(filters.first.to_s) }
-        raise Error, "test に回すものがありません: #{filters.first || "*_test.rb"}"
+      filter, jobs = test_options(args)
+      files = Dir[project.path("test", "**", "*_test.rb")]
+      if files.none? { |file| File.basename(file).include?(filter.to_s) }
+        raise Error, "test に回すものがありません: #{filter || "*_test.rb"}"
       end
-      build_vm(locked)
-      Dir.mktmpdir("pico-test") do |tmpdir|
-        @shell.run(project.vm, RUN_TESTS, env: {
-          "RUBY" => project.vm, "PICO_TEST_DIR" => project.path("test"), "PICO_TEST_TMPDIR" => tmpdir,
-          "PICO_TEST_FILTER" => filters.first, "PICO_TEST_JOBS" => jobs.to_s
+      lock = locked
+      vm = vm(lock)
+      picotest = Checkout.new(project.path(".pico", "picotest"), @shell)
+      picotest.fetch(lock.source, lock.revision, only: "mrbgems/picoruby-picotest")
+      gem = lock.gems["picoruby-picotest-parallel"]
+      raise Error, "pico.lock に picoruby-picotest-parallel がありません。pico lock を回してください" if gem.nil?
+
+      parallel = Checkout.new(project.path(".pico", "picotest-parallel"), @shell)
+      parallel.fetch(gem["source"], gem["revision"].to_s, only: "mrblib")
+
+      # path に空白があると picotest が script を起動できないので、project の外に作る
+      tmpdir = @shell.capture("mktemp", "-d").strip
+      begin
+        load_path = [File.join(LIB, "shim"), File.join(parallel.dir, "mrblib")] + project.load_path("mrblib", "lib", "test")
+        @shell.run(vm, File.join(LIB, "run_tests.rb"), quiet: true, env: {
+          "RUBY" => vm, "RUBYLIB" => load_path.join(":"),
+          "PICO_PICOTEST" => File.join(picotest.dir, "mrbgems", "picoruby-picotest", "mrblib"),
+          "PICO_TEST_DIR" => project.path("test"), "PICO_TEST_TMPDIR" => tmpdir,
+          "PICO_TEST_FILTER" => filter, "PICO_TEST_JOBS" => jobs.to_s
         })
+      ensure
+        system("rm", "-rf", tmpdir)
       end
-    rescue OptionParser::ParseError
-      usage_error
     end
 
-    def rake(args)
-      raise Error, "picorake がまだありません。先に pico test を回してください" unless File.executable?(project.picorake)
-
-      @shell.exec(project.picorake, *args, chdir: project.root)
+    def test_options(args)
+      args = args.dup
+      jobs = Etc.nprocessors.to_s
+      if (index = args.index("-j"))
+        jobs = args.slice!(index, 2)[1].to_s
+      end
+      usage_error if args.size > 1 || args.first.to_s.start_with?("-") || !jobs.match?(/\A[1-9]\d*\z/)
+      [args.first, jobs]
     end
   end
 end

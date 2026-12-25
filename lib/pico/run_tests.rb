@@ -1,4 +1,3 @@
-# PicoRuby の VM で走る mruby ソースコード。CRuby からは読み込まない
 require "picotest"
 require "picotest-parallel"
 

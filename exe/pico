@@ -1,4 +1,45 @@
-#!/usr/bin/env ruby
-require_relative "../lib/pico"
+#!/bin/sh
+# PicoRuby を探して pico を起動する。順番は PICORUBY、rbenv、PATH
 
-exit Pico::CLI.new.run(ARGV)
+# macOS の readlink に -f は無いことがあるので、symlink を自分で辿る
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd -P) || exit 1
+
+# project の中では、その pico.yml の版を使う
+version=4.1.0
+dir=$PWD
+while [ ! -f "$dir/pico.yml" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+if [ -f "$dir/pico.yml" ]; then
+  wanted=$(sed -n 's/^picoruby:[^0-9]*\([0-9][0-9.]*\).*/\1/p' "$dir/pico.yml")
+  version=${wanted:-$version}
+fi
+
+# rbenv の shim は picoruby が無い版でも置いてあるので、動かして確かめる
+runs() {
+  case $("$1" --version 2>/dev/null) in "picoruby "*) return 0 ;; *) return 1 ;; esac
+}
+
+if [ -n "$PICORUBY" ]; then
+  picoruby=$PICORUBY
+  if ! runs "$picoruby"; then
+    echo "pico: PICORUBY=$PICORUBY は動く PicoRuby ではありません" >&2
+    exit 127
+  fi
+else
+  prefix=$(rbenv prefix "picoruby-$version" 2>/dev/null)
+  picoruby=$prefix/bin/picoruby
+  [ -n "$prefix" ] && runs "$picoruby" || picoruby=picoruby
+  if ! runs "$picoruby"; then
+    echo "pico: PicoRuby がありません。rbenv install picoruby-$version で入れるか、PICORUBY に picoruby の場所を入れてください" >&2
+    exit 127
+  fi
+fi
+
+exec "$picoruby" "$root/lib/pico/main.rb" "$@"

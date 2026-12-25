@@ -1,0 +1,3 @@
+name: picoruby_selfhost
+target: host        # host / rp2040 / esp32 / darwin
+picoruby: 4.1.0

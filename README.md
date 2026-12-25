@@ -1,92 +1,119 @@
 # picoruby-selfhost
 
-PicoRubyを自分のマシンで動かすための道具箱の入口です。コマンドは `pico`。
+PicoRubyのprojectを、PicoRubyだけで作って、動かして、テストする道具です。コマンドは `pico`。
 
-projectの雛形を作り、使うPicoRubyのcommitをロックファイルで固定し、テストと実行までを1つのコマンドで回します。buildやテストの中身は、既にある道具（[picoruby-bundler](https://github.com/minishibakobo/picoruby-bundler)、[picoruby-picotest-parallel](https://github.com/minishibakobo/picoruby-picotest-parallel)、[picorake](https://github.com/minishibakobo/picorake)）に任せます。
+`pico` 自身もPicoRubyで動きます。CRubyが要るのは、PicoRubyを入れる時と、下の「CRubyが要る時」にある場合だけです。
 
 ## 入れる
 
-CRuby 4.0以上、git、Cコンパイラ、OpenSSLが要ります。
+PicoRuby 4.1.0とgitが要ります。PicoRubyはrbenvで入れます。
 
 ```sh
 git clone https://github.com/minishibakobo/picoruby-selfhost
 cd picoruby-selfhost
-rake install
+RUBY_BUILD_DEFINITIONS="$PWD/ruby-build" rbenv install picoruby-4.1.0
+ln -s "$PWD/exe/pico" ~/.local/bin/pico    # PATHの通った場所ならどこでもよい
 ```
 
-macOSでは、OpenSSLをリンクできるように `export LIBRARY_PATH="$(brew --prefix openssl@3)/lib"` を設定します。
+`rbenv install` はPicoRubyをソースからbuildするので、CRubyとCコンパイラとOpenSSLが要り、数分かかります。ruby-buildにpicoruby-4.1.0が入った後は、`RUBY_BUILD_DEFINITIONS=` は要りません。
+
+`pico` が使うPicoRubyは、環境変数 `PICORUBY`、rbenvの `picoruby-<版>`、PATHの `picoruby` の順に探します。
 
 ## 使う
 
 ```sh
 pico new blink
 cd blink
-pico test          # 初回はPicoRubyの取得とbuildで数分かかる
-pico build         # 初回は数分かかる
 pico run main.rb   # hello from blink
+pico test
 ```
 
 | コマンド | すること |
 |---|---|
 | `pico new NAME` | projectを作る。名前は英小文字で始め、英小文字・数字・`_` だけ |
-| `pico test [FILTER] [-j N]` | テストを並列に回す |
-| `pico build` | buildする |
-| `pico run FILE [ARGS]` | 動かす |
-| `pico rake [ARGS]` | projectの `Rakefile` をpicorakeで回す（先に `pico test` でVMを作る） |
+| `pico run FILE [ARGS]` | 動かす。`mrblib/` のfileを `require` できる |
+| `pico test [FILTER] [-j N]` | `test/` のpicotestを並列に回す。初回だけpicotestを取得する |
+| `pico console` | picoirb（本家のIRB）を開く。`mrblib/` のfileを `require` できる |
 | `pico lock` | `pico.lock` を書き直す |
+| `pico build` | `build_config/host.rb` や `Gemfile` を足したprojectでだけ使う |
 
-終了コードは委譲先のものをそのまま返します。`pico` 自身のエラーは1、使い方の間違いは2です。
+終了コードは動かしたものをそのまま返します。`pico` 自身のエラーは1、使い方の間違いは2、要る道具が無い時は127です。
 
 ## 設定とロック
 
-| file | 書く人 | 中身 |
-|---|---|---|
-| `pico.yml` | 自分 | projectの名前、target、使うPicoRuby（commit、tag、branch） |
-| `build_config/host.rb` | 自分 | 使うmrbgem。GitHubから取るgemは `checksum_hash:` でcommitを固定する |
-| `pico.lock` | `pico lock` | 実際に使ったPicoRubyとmrbgemの、取得元とcommit |
+`pico.yml` は手で書きます。
 
-3つともcommitします。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
+```yaml
+name: blink
+target: host        # host / rp2040 / esp32 / darwin
+picoruby: 4.1.0
+```
 
-- `pico test` と `pico build` は、使ったものがロックと違えば止まります。`pico.yml` のPicoRubyや `build_config/host.rb` のgemを変えたら `pico lock` を回します。
-- gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも確かめます。
-- `pico.yml` にbranchを書いても、先へ進むのは `pico lock` を回した時だけです。
+`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、テストに使うpicoruby-picotest-parallelのcommitが入ります。
 
-## VMは2つある
+- `pico run`、`pico test`、`pico console` は、動いているPicoRubyが `pico.lock` の版とcommitでなければ止まります。
+- `pico test` は、picotestをPicoRubyのrepoの同じcommitから取ります。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
+- gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも毎回確かめます。
+- PicoRubyの版を変える時は、`pico.yml` と `.ruby-version` を書き換えて `pico lock` を回します。
 
-| VM | 作る道具 | PicoRubyのcommit | 使うコマンド |
-|---|---|---|---|
-| CRuby互換のVM | picoruby-bundler | pluginが固定する。pluginの版は `Gemfile` の `ref:` | `pico run` |
-| projectのVM | `pico`（`build_config/host.rb`） | `pico.lock` | `pico test`、`pico rake` |
+## CRubyが要る時
 
-picoruby-bundlerのVMにはpicotestが入っておらず、projectのVMではpicoruby-bundlerが動かないので、1つにまとめていません。`pico new` の初期値は両方とも同じcommitです。ずれた時は `pico build` が知らせます。
+| すること | 要る理由 |
+|---|---|
+| PicoRubyを入れる | PicoRubyのbuildにrakeを使う |
+| C拡張のmrbgemを足す（`build_config/host.rb`） | 同上。`pico build` がprojectのVMを `.pico/` に作り、`pico run` と `pico test` がそれを使う |
+| rubygems.orgのgemを使う（`Gemfile`） | Bundlerが要る。`pico build` と `pico run` を[picoruby-bundler](https://github.com/minishibakobo/picoruby-bundler)に任せる |
+
+projectの `.ruby-version` はPicoRubyを指しますが、CRubyが要る所では `pico` が `rbenv global` のCRubyを使います。別の版にするには `PICO_CRUBY=4.0.10` のように渡します。
+
+### C拡張のmrbgemを足す
+
+`build_config/host.rb` に、標準の構成へ足すgemを書きます。
+
+```ruby
+load File.join(MRUBY_ROOT, "build_config", "default.rb")
+MRuby.targets["host"].instance_eval do
+  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "21e7c7f01de2db9c3f707f487d7ee2797638c404"
+end
+```
+
+`pico lock` を回すと、buildして、使ったgemのcommitを `pico.lock` に書きます。その後の `pico build` は、使ったgemが `pico.lock` と違えば止まります。`pico console` には足したgemは入りません。
+
+### `Gemfile` のgemを使う
+
+```ruby
+source "https://rubygems.org"
+
+plugin "bundler-picoruby", git: "https://github.com/minishibakobo/picoruby-bundler", ref: "40d1c6ca500a175a49d01ad30d2e22f0b44d42a1"
+gem "rainbow"
+```
+
+`pico run` は、picoruby-bundlerが作る別のVMで動きます。そのPicoRubyのcommitはpluginが決めるので、`pico.lock` は効きません。`pico test` は `Gemfile` のgemを使えません。
 
 ## ほかのtarget
 
-`pico` は板とAppleの環境にも対応しています。`pico.yml` の `target` を変えると、`build` と `run` の渡し先が変わり、`pico flash`（板に焼く）と `pico console`（shellを開く）も使えます。既定は `host` で、自分のマシンで使うだけならこの節は要りません。
+`pico` は板とAppleの環境にも対応しています。`pico.yml` の `target` を変えると、`build` と `run` の渡し先が変わり、`pico flash`（板に焼く）も使えます。既定は `host` で、自分のマシンで使うだけならこの節は要りません。
 
 | target | 渡す先 | checkoutの場所を入れる環境変数 | 使えるコマンド |
 |---|---|---|---|
 | `rp2040`、`esp32` | [R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)（先にその中で `bundle install`） | `R2P2_DEV_HARNESS` | `build`、`run FILE [秒数]`、`flash` |
 | `darwin`（macOSのみ。iOSとwatchOSは対象外） | [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | `R2P2_DARWIN` | `build`、`run FILE`、`console` |
 
-どれもmacOSが要ります。`pico test` はtargetがどれでも自分のマシンで回ります。Macと実機ではまだ動かしていません。
+どれもmacOSとCRubyが要ります。PicoRubyの版とgemは渡す先が決めるので、`pico.lock` と `mrblib/` は効きません。`pico run` は1つのfileだけを送ります。`pico test` はtargetがどれでも自分のマシンで回ります。
 
-- **rp2040、esp32**: projectの `build_config` とgemはfirmwareに入りません。アプリは `pico run` で1つのfileとして送ります。
-- **rp2040**: `pico.yml` の `revision` を、R2P2-dev-harnessの `Rakefile` にある `PICORUBY_REF` のcommitに書き換え、`pico lock` を回します。違うままの `pico build` は、何も動かさずに止まります。
-- **esp32**: PicoRubyは `ESP32_PICORUBY` で渡したtreeを使うので、`pico.lock` は効きません。
-- **darwin**: `build_config/darwin.rb` を置くとそれを使い、無ければR2P2-darwinの既定を使います。
-- **rp2040、darwin**: `pico build` は、渡す先の `vendor/picoruby` を `pico.lock` のcommitに合わせます。そこに手を入れた変更があれば、消さずに止まります。
+## 確かめた範囲
+
+Linux (x86_64) で、上の「使う」と「CRubyが要る時」を動かしました。macOSと、`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
 
 ## 開発
 
-```sh
-bundle install
-bundle exec rake test                       # 単体テスト。networkは不要
-bundle exec rake test:e2e                   # PicoRubyを実際に取得してbuildし、pico testまで
-PICO_E2E=full bundle exec rake test:e2e     # pico buildとpico runまで
-```
+このrepo自身が `pico` のprojectです。
 
-`pico new` が書き込む初期のcommitは `templates/` の `pico.yml`、`pico.lock`、`build_config/host.rb`、`Gemfile` にあります。揃っているかは単体テストが確かめます（`Gemfile` を除く）。
+```sh
+./exe/pico test           # 単体テスト
+sh test/e2e.sh            # CRubyの無いPATHで、pico newからpico lockまで
+sh test/e2e.sh full       # CRubyが要る所まで。10分ほどかかる
+```
 
 ## ライセンス
 
