@@ -1,8 +1,8 @@
 # picoruby-selfhost
 
-PicoRubyをローカル（セルフホスト）で使う道具箱の入口です。コマンドは `pico`。
+PicoRubyを自分のマシンで動かすための道具箱の入口です。コマンドは `pico`。
 
-ビルド、実行、テスト、焼き込みの道具は、それぞれ別のrepoに既にあります。`pico` はprojectの雛形とロックファイルを持ち、残りをその道具に渡します。
+projectの雛形を作り、使うPicoRubyのcommitをロックファイルで固定し、テストと実行までを1つのコマンドで回します。buildやテストの中身は、既にある道具（[picoruby-bundler](https://github.com/minishibakobo/picoruby-bundler)、[picoruby-picotest-parallel](https://github.com/minishibakobo/picoruby-picotest-parallel)、[picorake](https://github.com/minishibakobo/picorake)）に任せます。
 
 ## 入れる
 
@@ -22,18 +22,16 @@ macOSでは、OpenSSLをリンクできるように `export LIBRARY_PATH="$(brew
 pico new blink
 cd blink
 pico test          # 初回はPicoRubyの取得とbuildで数分かかる
-pico build
-pico run main.rb
+pico build         # 初回は数分かかる
+pico run main.rb   # hello from blink
 ```
 
 | コマンド | すること |
 |---|---|
 | `pico new NAME` | projectを作る。名前は英小文字で始め、英小文字・数字・`_` だけ |
-| `pico test [FILTER] [-j N]` | ホストのVMでテストを並列に回す。targetがどれでもホストで回る |
-| `pico build` | targetに向けてbuildする |
-| `pico run FILE [ARGS]` | targetで動かす。rp2040とesp32は `FILE [秒数]` |
-| `pico flash` | 板に焼く |
-| `pico console` | targetのshellを開く |
+| `pico test [FILTER] [-j N]` | テストを並列に回す |
+| `pico build` | buildする |
+| `pico run FILE [ARGS]` | 動かす |
 | `pico rake [ARGS]` | projectの `Rakefile` をpicorakeで回す（先に `pico test` でVMを作る） |
 | `pico lock` | `pico.lock` を書き直す |
 
@@ -41,25 +39,19 @@ pico run main.rb
 
 ## 設定とロック
 
-`pico.yml` は手で書きます。
+| file | 書く人 | 中身 |
+|---|---|---|
+| `pico.yml` | 自分 | projectの名前、target、使うPicoRuby（commit、tag、branch） |
+| `build_config/host.rb` | 自分 | 使うmrbgem。GitHubから取るgemは `checksum_hash:` でcommitを固定する |
+| `pico.lock` | `pico lock` | 実際に使ったPicoRubyとmrbgemの、取得元とcommit |
 
-```yaml
-name: blink
-target: host        # host / rp2040 / esp32 / darwin
-picoruby:
-  source: https://github.com/picoruby/picoruby.git
-  revision: 9ac66c5331ae190e65ebe9051c4c80fd7b3fc84a   # commit (40桁)、tag、branch
-```
+3つともcommitします。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
 
-使うmrbgemは `build_config/host.rb` に書きます。GitHubから取るgemは `checksum_hash:` でcommitを固定します。
-
-`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyと、GitHubから取ったgemの、取得元とcommitが入ります。取得したものは `.pico/`（gitignore済み）に置きます。submoduleは使いません。
-
-- `pico test` と、target hostの `pico build` は、取得したものとbuildに使ったものがロックと一致するかを確かめ、違えば止まります。`pico.yml` のPicoRubyや `build_config/host.rb` のgemを変えたら `pico lock` を回します。
-- gitのcommitは中身のハッシュなので、チェックサムとして使います。加えて、取得したtreeに変更が無いことも確かめます。
+- `pico test` と `pico build` は、使ったものがロックと違えば止まります。`pico.yml` のPicoRubyや `build_config/host.rb` のgemを変えたら `pico lock` を回します。
+- gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも確かめます。
 - `pico.yml` にbranchを書いても、先へ進むのは `pico lock` を回した時だけです。
 
-## ホストのVMは2つある
+## VMは2つある
 
 | VM | 作る道具 | PicoRubyのcommit | 使うコマンド |
 |---|---|---|---|
@@ -68,32 +60,22 @@ picoruby:
 
 picoruby-bundlerのVMにはpicotestが入っておらず、projectのVMではpicoruby-bundlerが動かないので、1つにまとめていません。`pico new` の初期値は両方とも同じcommitです。ずれた時は `pico build` が知らせます。
 
-## targetごとの対応
+## ほかのtarget
 
-rp2040、esp32、darwinにはmacOSが要ります。道具のcheckoutの場所を環境変数で渡します。
+`pico` は板とAppleの環境にも対応しています。`pico.yml` の `target` を変えると、`build` と `run` の渡し先が変わり、`pico flash`（板に焼く）と `pico console`（shellを開く）も使えます。既定は `host` で、自分のマシンで使うだけならこの節は要りません。
 
-| target | 環境変数 | 渡す先 |
-|---|---|---|
-| rp2040、esp32 | `R2P2_DEV_HARNESS` | [R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)（先にその中で `bundle install`） |
-| darwin | `R2P2_DARWIN` | [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) |
+| target | 渡す先 | checkoutの場所を入れる環境変数 | 使えるコマンド |
+|---|---|---|---|
+| `rp2040`、`esp32` | [R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)（先にその中で `bundle install`） | `R2P2_DEV_HARNESS` | `build`、`run FILE [秒数]`、`flash` |
+| `darwin`（macOSのみ。iOSとwatchOSは対象外） | [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | `R2P2_DARWIN` | `build`、`run FILE`、`console` |
 
-| | host | rp2040 | esp32 | darwin |
-|---|---|---|---|---|
-| `build` | ○ | △ | △ | △ |
-| `run` | ○ | ○ | ○ | ○（引数は渡せない） |
-| `flash` | − | ○ | ○ | 未対応 |
-| `console` | 未対応 | 未対応 | 未対応 | ○ |
+どれもmacOSが要ります。`pico test` はtargetがどれでも自分のマシンで回ります。Macと実機ではまだ動かしていません。
 
-△の中身:
-
-- **rp2040**: firmwareはR2P2-dev-harnessのbuild_configで作ります。projectの `build_config` とgemはfirmwareに入りません。アプリは `pico run` でfileとして送ります。
-  PicoRubyは、R2P2-dev-harnessの `Rakefile` の `PICORUBY_REF` と同じcommitに限ります（harnessのpatchがそのcommit用のため）。`pico new` の初期値とは違うので、`pico.yml` の `revision` を書き換えて `pico lock` を回します。違うままの `pico build` は、何も動かさずに止まります。
-- **esp32**: PicoRubyは `ESP32_PICORUBY` で渡したtreeを使うので、`pico.lock` は効きません。projectの `build_config` とgemも入りません。
-- **darwin**: macOSのホスト向けだけです（iOSとwatchOSはR2P2-darwinを直接使います）。`build_config/darwin.rb` を置くとそれを使い、無ければR2P2-darwinの既定を使います。
-
-rp2040とdarwinの `pico build` は、道具の `vendor/picoruby` を `pico.lock` のcommitに合わせます。そこに手を入れた変更があれば、消さずに止まります。
-
-rp2040、esp32、darwinへの委譲は、呼び出すコマンドを単体テストで、`vendor/picoruby` を合わせる所をLinuxで確かめました。firmwareのbuild、Macでの実行、実機はまだ動かしていません。
+- **rp2040、esp32**: projectの `build_config` とgemはfirmwareに入りません。アプリは `pico run` で1つのfileとして送ります。
+- **rp2040**: `pico.yml` の `revision` を、R2P2-dev-harnessの `Rakefile` にある `PICORUBY_REF` のcommitに書き換え、`pico lock` を回します。違うままの `pico build` は、何も動かさずに止まります。
+- **esp32**: PicoRubyは `ESP32_PICORUBY` で渡したtreeを使うので、`pico.lock` は効きません。
+- **darwin**: `build_config/darwin.rb` を置くとそれを使い、無ければR2P2-darwinの既定を使います。
+- **rp2040、darwin**: `pico build` は、渡す先の `vendor/picoruby` を `pico.lock` のcommitに合わせます。そこに手を入れた変更があれば、消さずに止まります。
 
 ## 開発
 
