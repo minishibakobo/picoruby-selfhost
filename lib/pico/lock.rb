@@ -1,12 +1,13 @@
 require "yaml"
 
 module Pico
-  # pico.lock の中身。gems は repo 名 => { "source", "revision" }
+  # pico.lock の中身。gems は repo 名 => { "source", "revision" }。
+  # wasm は npm の package で、その PicoRuby の版が npm に無ければ nil
   class Lock
     HEADER = "# pico lock が書く。手で編集しない\n"
     DEFAULT = File.expand_path("../../templates/pico.lock", __dir__)
 
-    attr_reader :picoruby, :gems
+    attr_reader :picoruby, :gems, :wasm
 
     def self.load(path)
       raise Error, "pico.lock がありません。pico lock で作ってください" unless File.file?(path)
@@ -15,15 +16,16 @@ module Pico
       unless data.is_a?(Hash) && data["picoruby"].is_a?(Hash) && data["gems"].is_a?(Hash)
         raise Error, "pico.lock の形が違います。pico lock で作り直してください"
       end
-      new(data["picoruby"], data["gems"])
+      new(data["picoruby"], data["gems"], data["wasm"])
     end
 
     # 新しい project に入る、pico が動作を確かめた版
     def self.default = load(DEFAULT)
 
-    def initialize(picoruby, gems)
+    def initialize(picoruby, gems, wasm = nil)
       @picoruby = picoruby
       @gems = gems.sort.to_h
+      @wasm = wasm
     end
 
     def version = @picoruby["version"]
@@ -32,7 +34,7 @@ module Pico
     def revision = @picoruby["revision"].to_s
 
     def dump
-      HEADER + YAML.dump({ "picoruby" => @picoruby, "gems" => @gems }).delete_prefix("---\n")
+      HEADER + YAML.dump({ "picoruby" => @picoruby, "wasm" => @wasm, "gems" => @gems }.compact).delete_prefix("---\n")
     end
 
     def differences(gems)

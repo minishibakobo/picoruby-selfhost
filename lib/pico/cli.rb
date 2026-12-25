@@ -7,6 +7,7 @@ module Pico
         pico new NAME               project を作る
         pico run FILE [ARGS]        動かす (rp2040 / esp32 は FILE [SECONDS])
         pico test [FILTER] [-j N]   テストを並列に回す
+                                    run と test は --vm wasm / --vm esp32 でほかの VM を使う (run は FILE の前に書く)
         pico rake [ARGS]            Rakefile の task を picorake で回す
         pico console                picoirb を開く
         pico build                  build_config/host.rb や Gemfile を足した時に build する
@@ -71,9 +72,17 @@ module Pico
 
     def include_mrblib = project.load_path("mrblib").flat_map { |dir| ["-I", dir] }
 
+    def other_vm(name)
+      usage_error unless OtherVM::NAMES.include?(name)
+      OtherVM.for(name, project, @shell, @env)
+    end
+
     def run_file(args)
+      other = args.first == "--vm"
+      name, args = args[1], args[2..].to_a if other
       file, *rest = args
       usage_error if file.nil?
+      return run_on(other_vm(name), file, rest) if other
       return target.run(file, rest) unless host?
 
       path = File.expand_path(file, @dir)
@@ -84,6 +93,14 @@ module Pico
       else
         @shell.exec(vm(locked), *include_mrblib, path, *rest, chdir: @dir)
       end
+    end
+
+    def run_on(other, file, args)
+      path = File.expand_path(file, @dir)
+      raise Error, "#{file} がありません" unless File.file?(path)
+
+      command, env = other.command(locked)
+      @shell.exec(*command, path, *args, env: env.merge("RUBYLIB" => project.load_path("mrblib").join(":")), chdir: @dir)
     end
 
     def console
@@ -123,23 +140,26 @@ module Pico
       raise Error, "PicoRuby に #{project.version} という版はありません" if revision.nil?
 
       picoruby = { "version" => project.version, "source" => default.source, "revision" => revision }
-      fresh = Lock.new(picoruby, default.gems)
+      wasm = default.version == project.version ? default.wasm : Wasm.entry(project.version, @shell)
+      $stderr.puts "pico: npm に PicoRuby.wasm #{project.version} が無いので、--vm wasm は使えません" if wasm.nil?
+      fresh = Lock.new(picoruby, default.gems, wasm)
       if project.build_config?
         host_build.build(fresh)
-        fresh = Lock.new(picoruby, default.gems.merge(host_build.gems))
+        fresh = Lock.new(picoruby, default.gems.merge(host_build.gems), wasm)
       end
       File.write(project.lock_path, fresh.dump)
       puts "pico.lock を書きました"
     end
 
     def test(args)
-      filter, jobs = test_options(args)
+      filter, jobs, other = test_options(args)
       files = Dir[project.path("test", "**", "*_test.rb")]
       if files.none? { |file| File.basename(file).include?(filter.to_s) }
         raise Error, "test に回すものがありません: #{filter || "*_test.rb"}"
       end
       lock = locked
       vm = vm(lock)
+      command, env = other ? other.command(lock) : [[vm], {}]
       picotest = Checkout.new(project.path(".pico", "picotest"), @shell)
       picotest.fetch(lock.source, lock.revision, only: "mrbgems/picoruby-picotest")
       parallel = fetch_gem(lock, "picoruby-picotest-parallel", only: "mrblib")
@@ -148,12 +168,13 @@ module Pico
       tmpdir = @shell.capture("mktemp", "-d").strip
       begin
         load_path = [File.join(LIB, "shim"), File.join(parallel.dir, "mrblib")] + project.load_path("mrblib", "lib", "test")
-        @shell.run(vm, File.join(LIB, "run_tests.rb"), quiet: true, env: {
-          "RUBY" => vm, "RUBYLIB" => load_path.join(":"),
+        @shell.run(vm, File.join(LIB, "run_tests.rb"), quiet: true, env: env.merge(
+          # picotest は RUBY を shell に渡す
+          "RUBY" => command.map { |word| Shell.quote(word) }.join(" "), "RUBYLIB" => load_path.join(":"),
           "PICO_PICOTEST" => File.join(picotest.dir, "mrbgems", "picoruby-picotest", "mrblib"),
           "PICO_TEST_DIR" => project.path("test"), "PICO_TEST_TMPDIR" => tmpdir,
-          "PICO_TEST_FILTER" => filter, "PICO_TEST_JOBS" => jobs.to_s
-        })
+          "PICO_TEST_FILTER" => filter, "PICO_TEST_JOBS" => jobs
+        ))
       ensure
         system("rm", "-rf", tmpdir)
       end
@@ -179,12 +200,15 @@ module Pico
 
     def test_options(args)
       args = args.dup
-      jobs = Etc.nprocessors.to_s
+      if (index = args.index("--vm"))
+        other = other_vm(args.slice!(index, 2)[1])
+      end
+      jobs = (other ? other.jobs(Etc.nprocessors) : Etc.nprocessors).to_s
       if (index = args.index("-j"))
         jobs = args.slice!(index, 2)[1].to_s
       end
       usage_error if args.size > 1 || args.first.to_s.start_with?("-") || !jobs.match?(/\A[1-9]\d*\z/)
-      [args.first, jobs]
+      [args.first, jobs, other]
     end
   end
 end

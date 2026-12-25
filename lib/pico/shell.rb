@@ -1,6 +1,9 @@
 module Pico
   # 外の道具を呼ぶ口はここだけ。単体テストはこれを差し替える
   class Shell
+    # shell に渡す1語。要らない時はそのまま返す
+    def self.quote(text) = text.match?(/\A[\w\/.:@%+=-]+\z/) ? text : "'#{text.gsub("'") { "'\\''" }}'"
+
     def run(*argv, env: {}, chdir: Dir.pwd, quiet: false)
       announce(argv, env) unless quiet
       $stdout.flush
@@ -43,7 +46,7 @@ module Pico
       IO.popen("cd #{quote(chdir)} && #{command}#{redirect}") { |io| io.read }.to_s
     end
 
-    def quote(text) = "'#{text.gsub("'") { "'\\''" }}'"
+    def quote(text) = Shell.quote(text)
 
     def announce(argv, env)
       shown = env.select { |_, value| value }.map { |key, value| "#{key}=#{value}" }

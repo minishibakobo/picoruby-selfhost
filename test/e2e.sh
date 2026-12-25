@@ -31,6 +31,8 @@ mkdir "$tmp/bin"
 for tool in sh env git chmod basename sed dirname readlink mktemp mkdir rm cat cp grep uname; do
   ln -s "$(command -v $tool)" "$tmp/bin/$tool"
 done
+# wasm は Node.js がある時だけ
+for tool in node curl tar gzip; do ! found=$(PATH=$everything command -v $tool) || ln -s "$found" "$tmp/bin/$tool"; done
 # PATH の pico は、同じ名前の editor (macOS の /usr/bin/pico、nano) のつもり
 printf '#!/bin/sh\necho editor\nexit 9\n' >"$tmp/bin/pico"
 chmod +x "$tmp/bin/pico"
@@ -46,8 +48,31 @@ expect 0 "Total: success: 1, failure: 0" pico test
 expect 0 "picorake test" pico rake -T
 expect 0 "Total: success: 1, failure: 0" pico rake
 expect 1 "picorake aborted!" pico rake nosuch
+cp mrblib/blink_led.rb "$tmp/good"
 sed 's/hello from/bye from/' mrblib/blink_led.rb >"$tmp/broken" && cp "$tmp/broken" mrblib/blink_led.rb
 expect 1 "failure: 1" pico test
+if command -v node >/dev/null; then
+  expect 1 "failure: 1" pico test --vm wasm
+  cp "$tmp/good" mrblib/blink_led.rb
+  expect 0 "Total: success: 1, failure: 0" pico test --vm wasm
+  echo 'require "blink_led"; puts RUBY_PLATFORM, ARGV.inspect, $0 == __FILE__; exit 4' >on.rb
+  expect 4 'wasm32' pico run --vm wasm on.rb "a b" "it's"
+  grep -qF '["a b", "it'"'"'s"]' "$tmp/out" && grep -q '^true' "$tmp/out" || fail "wasm に ARGV か \$0 が届いていない"
+  echo 'raise "boom"' >on.rb
+  expect 1 "boom" pico run --vm wasm on.rb
+  echo 'require "nosuch"' >on.rb
+  expect 1 "nosuch" pico run --vm wasm on.rb
+  spaced="$tmp/with space"
+  cp -r . "$spaced"
+  cd "$spaced"
+  expect 0 "Total: success: 1, failure: 0" pico test --vm wasm
+  printf 'class LateTest < Picotest::Test\n  def test_a\n    require "nosuch"\n    assert(true)\n  end\nend\n' >test/late_test.rb
+  expect 1 "nosuch" pico test late --vm wasm
+  cd "$tmp/blink_led"
+  cp "$tmp/broken" mrblib/blink_led.rb
+else
+  echo "skip: Node.js が無いので --vm wasm は回さない"
+fi
 cp pico.lock "$tmp/lock"
 expect 0 "pico.lock" pico lock
 [ "$(cat pico.lock)" = "$(cat "$tmp/lock")" ] || fail "pico lock で pico.lock が変わった"

@@ -3,10 +3,14 @@ picoruby:
   version: "4.1.0"
   source: https://github.com/picoruby/picoruby.git
   revision: "09dbb9d040f47916896aae265a44b62241381e14"
+wasm:
+  version: "4.1.0"
+  source: https://registry.npmjs.org/@picoruby/wasm-wasi/-/wasm-wasi-4.1.0.tgz
+  integrity: sha512-qaDXukTtzQM2d0wUjXRWrcUNP5mzywX7Grl+ilTYkt6Mv2MTLN8WzuDlZZYE3Ue2lVGccY3sbKE996vLwap9gw==
 gems:
   picorake:
     source: https://github.com/minishibakobo/picorake.git
-    revision: "289fad4cc715e11e78fb7c061be24de5ce5eb922"
+    revision: cd75294c544aae040a0ce0a473ad670ec9998974
   picoruby-picotest-parallel:
     source: https://github.com/minishibakobo/picoruby-picotest-parallel.git
     revision: "1c6eef44f87a1f57b16b15043717454751b6a3d1"

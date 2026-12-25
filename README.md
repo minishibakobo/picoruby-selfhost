@@ -52,12 +52,32 @@ target: host        # host / rp2040 / esp32 / darwin
 picoruby: 4.1.0
 ```
 
-`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、`pico test` と `pico rake` が使うpicoruby-picotest-parallelとpicorakeのcommitが入ります。
+`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、`pico test` と `pico rake` が使うpicoruby-picotest-parallelとpicorakeのcommit、`--vm wasm` が使うPicoRuby.wasmのチェックサムが入ります。
 
 - `pico run`、`pico test`、`pico rake`、`pico console` は、動いているPicoRubyが `pico.lock` の版とcommitでなければ止まります。
 - `pico test` は、picotestをPicoRubyのrepoの同じcommitから取ります。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
 - gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも毎回確かめます。
 - PicoRubyの版を変える時は、`pico.yml` と `.ruby-version` を書き換えて `pico lock` を回します。
+
+## ほかのVMでテストする
+
+`--vm` を付けると、同じテストやscriptをwasmやESP32のPicoRubyで動かします。`pico.yml` の `target` は変えません。
+
+```sh
+pico test --vm wasm
+pico run --vm esp32 main.rb    # --vm はFILEの前に書く。後ろはFILEへの引数
+```
+
+| VM | 要るもの | 雛形のテストにかかる時間 |
+|---|---|---|
+| 付けない（自分のマシン） | 無し | 0.1秒 |
+| `--vm wasm` | Node.jsとcurl | 0.6秒。初回だけnpmからPicoRuby.wasmを取る |
+| `--vm esp32` | `R2P2_DEV_HARNESS` に[R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)の場所。先にその中で `rake esp32:qemu:setup` | テストのclassごとにQEMUでESP32-S3を起動する |
+
+- テストを集めて結果をまとめるのは自分のマシンのPicoRubyで、testのclassを1つずつ、選んだVMで動かします。
+- PicoRuby.wasmは `pico.lock` のチェックサムと、作られた元のcommitを確かめてから使います。ESP32は、R2P2-dev-harnessのfirmwareのPicoRubyが `pico.lock` のcommitと違えば止まります。
+- どちらのVMでも `sh` や `system` は使えません。wasmから見えるfileは、動かすscriptと `mrblib/`（テストでは `lib/` と `test/` も）だけです。
+- QEMUで分かるのは、ESP32のメモリとCPUでRubyの処理が通ることまでです。GPIO、BLE、USBなど、板の部品の動きは実機で確かめます。
 
 ## CRubyが要る時
 
@@ -76,7 +96,7 @@ projectの `.ruby-version` はPicoRubyを指しますが、CRubyが要る所で�
 ```ruby
 load File.join(MRUBY_ROOT, "build_config", "default.rb")
 MRuby.targets["host"].instance_eval do
-  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "289fad4cc715e11e78fb7c061be24de5ce5eb922"
+  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "cd75294c544aae040a0ce0a473ad670ec9998974"
 end
 ```
 
@@ -106,7 +126,7 @@ gem "rainbow"
 
 ## 確かめた範囲
 
-Linux (x86_64) で、上の「使う」と「CRubyが要る時」を動かしました。macOSと、`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
+Linux (x86_64) で、上の「使う」と `--vm wasm`、「CRubyが要る時」を動かしました。`--vm esp32` は、呼び出すコマンドを単体テストで確かめただけです。macOSと、`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
 
 ## 開発
 
