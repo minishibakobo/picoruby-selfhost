@@ -1,0 +1,7 @@
+# picorake が読む。使える書き方は https://github.com/minishibakobo/picorake
+task default: :test
+
+desc "テストを回す"
+task :test do
+  sh "pico", "test"
+end

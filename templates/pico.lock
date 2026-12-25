@@ -4,6 +4,9 @@ picoruby:
   source: https://github.com/picoruby/picoruby.git
   revision: "09dbb9d040f47916896aae265a44b62241381e14"
 gems:
+  picorake:
+    source: https://github.com/minishibakobo/picorake.git
+    revision: c56e08a3ec30d5976b7a7aed01820bd71fdcfa83
   picoruby-picotest-parallel:
     source: https://github.com/minishibakobo/picoruby-picotest-parallel.git
     revision: "1c6eef44f87a1f57b16b15043717454751b6a3d1"

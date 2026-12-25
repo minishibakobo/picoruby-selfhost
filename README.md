@@ -33,6 +33,7 @@ pico test
 | `pico new NAME` | projectを作る。名前は英小文字で始め、英小文字・数字・`_` だけ |
 | `pico run FILE [ARGS]` | 動かす。`mrblib/` のfileを `require` できる |
 | `pico test [FILTER] [-j N]` | `test/` のpicotestを並列に回す。初回だけpicotestを取得する |
+| `pico rake [ARGS]` | projectの `Rakefile` を[picorake](https://github.com/minishibakobo/picorake)で回す。初回だけpicorakeを取得する |
 | `pico console` | picoirb（本家のIRB）を開く。`mrblib/` のfileを `require` できる |
 | `pico lock` | `pico.lock` を書き直す |
 | `pico build` | `build_config/host.rb` や `Gemfile` を足したprojectでだけ使う |
@@ -49,9 +50,9 @@ target: host        # host / rp2040 / esp32 / darwin
 picoruby: 4.1.0
 ```
 
-`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、テストに使うpicoruby-picotest-parallelのcommitが入ります。
+`pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、`pico test` と `pico rake` が使うpicoruby-picotest-parallelとpicorakeのcommitが入ります。
 
-- `pico run`、`pico test`、`pico console` は、動いているPicoRubyが `pico.lock` の版とcommitでなければ止まります。
+- `pico run`、`pico test`、`pico rake`、`pico console` は、動いているPicoRubyが `pico.lock` の版とcommitでなければ止まります。
 - `pico test` は、picotestをPicoRubyのrepoの同じcommitから取ります。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
 - gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも毎回確かめます。
 - PicoRubyの版を変える時は、`pico.yml` と `.ruby-version` を書き換えて `pico lock` を回します。
@@ -73,7 +74,7 @@ projectの `.ruby-version` はPicoRubyを指しますが、CRubyが要る所で�
 ```ruby
 load File.join(MRUBY_ROOT, "build_config", "default.rb")
 MRuby.targets["host"].instance_eval do
-  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "21e7c7f01de2db9c3f707f487d7ee2797638c404"
+  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "c56e08a3ec30d5976b7a7aed01820bd71fdcfa83"
 end
 ```
 

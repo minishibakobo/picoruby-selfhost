@@ -30,10 +30,27 @@ class CLITest < PicoCase
     assert_equal 1, cli("run", "nosuch.rb")
   end
 
+  def test_rake_runs_the_locked_picorake_on_the_locked_vm
+    dir = File.join(project.root, ".pico", "picorake")
+    write("blink/.pico/picorake/.git")
+    git = ["git", "-C", dir]
+    @shell = RecordingShell.new({
+      VM => LOCKED, git + ["rev-parse", "--verify", "--quiet", "HEAD"] => Pico::Lock.default.gems["picorake"]["revision"],
+      git + ["status", "--porcelain"] => "", git + ["submodule", "status", "--recursive"] => ""
+    })
+    assert_equal 0, cli("rake", "-T", "a b")
+    call = @shell.calls.last
+    assert_equal ["#{dir}/exe/picorake", "-T", "a b"], call[:argv]
+    assert_equal({ "PICORUBY" => RbConfig.ruby }, call[:env])
+    assert_equal project_root, call[:chdir]
+  end
+
+  def project_root = "#{@tmp}/blink"
+
   def test_another_vm_stops_before_running
     project
     @shell = RecordingShell.new({ VM => "picoruby 4.0.6 (2026-12-03T08:52:07Z d7953f1) RITE0400\n" })
-    [["run", "main.rb"], ["console"], ["test"]].each { |argv| assert_equal 1, cli(*argv) }
+    [["run", "main.rb"], ["console"], ["test"], ["rake"]].each { |argv| assert_equal 1, cli(*argv) }
     assert_equal [], @shell.calls
   end
 

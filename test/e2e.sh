@@ -40,6 +40,9 @@ expect 0 "blink_led/pico.yml" pico new blink_led
 cd blink_led
 expect 0 "hello from blink_led" pico run main.rb
 expect 0 "Total: success: 1, failure: 0" pico test
+expect 0 "picorake test" pico rake -T
+expect 0 "Total: success: 1, failure: 0" pico rake
+expect 1 "picorake aborted!" pico rake nosuch
 sed 's/hello from/bye from/' mrblib/blink_led.rb >"$tmp/broken" && cp "$tmp/broken" mrblib/blink_led.rb
 expect 1 "failure: 1" pico test
 cp pico.lock "$tmp/lock"
@@ -64,7 +67,7 @@ end
 RUBY
 echo 'p Picorake::Spawn' >spawn.rb
 expect 1 "pico build" pico run spawn.rb
-expect 1 "picorake: 無し -> " pico build
+expect 1 "picorake: https://github.com/minishibakobo/picorake.git " pico build
 expect 0 "pico.lock" pico lock
 grep -q "21e7c7f01de2db9c3f707f487d7ee2797638c404" pico.lock || fail "pico.lock に gem が無い"
 expect 0 "" pico build

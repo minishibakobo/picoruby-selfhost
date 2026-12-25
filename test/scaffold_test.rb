@@ -3,7 +3,7 @@ require "pico_test_helper"
 class ScaffoldTest < PicoCase
   def test_create
     files = Pico::Scaffold.new("blink_led", @tmp).create
-    assert_equal %w[.gitignore .ruby-version main.rb mrbgem.rake mrblib/blink_led.rb pico.lock pico.yml test/blink_led_test.rb], files.sort
+    assert_equal %w[.gitignore .ruby-version Rakefile main.rb mrbgem.rake mrblib/blink_led.rb pico.lock pico.yml test/blink_led_test.rb], files.sort
     text = files.map { |file| File.read(File.join(@tmp, "blink_led", file)) }.join
     assert_false text.include?("__")
     assert_true text.include?("class BlinkLed\n")

@@ -7,6 +7,7 @@ module Pico
         pico new NAME               project を作る
         pico run FILE [ARGS]        動かす (rp2040 / esp32 は FILE [SECONDS])
         pico test [FILTER] [-j N]   テストを並列に回す
+        pico rake [ARGS]            Rakefile の task を picorake で回す
         pico console                picoirb を開く
         pico build                  build_config/host.rb や Gemfile を足した時に build する
         pico lock                   pico.lock を書き直す
@@ -28,6 +29,7 @@ module Pico
       when "new" then create(args)
       when "run" then run_file(args)
       when "test" then test(args)
+      when "rake" then rake(args)
       when "console" then host? ? console : target.console
       when "build" then host? ? build : target.build
       when "lock" then lock
@@ -140,11 +142,7 @@ module Pico
       vm = vm(lock)
       picotest = Checkout.new(project.path(".pico", "picotest"), @shell)
       picotest.fetch(lock.source, lock.revision, only: "mrbgems/picoruby-picotest")
-      gem = lock.gems["picoruby-picotest-parallel"]
-      raise Error, "pico.lock に picoruby-picotest-parallel がありません。pico lock を回してください" if gem.nil?
-
-      parallel = Checkout.new(project.path(".pico", "picotest-parallel"), @shell)
-      parallel.fetch(gem["source"], gem["revision"].to_s, only: "mrblib")
+      parallel = fetch_gem(lock, "picoruby-picotest-parallel", only: "mrblib")
 
       # path に空白があると picotest が script を起動できないので、project の外に作る
       tmpdir = @shell.capture("mktemp", "-d").strip
@@ -159,6 +157,22 @@ module Pico
       ensure
         system("rm", "-rf", tmpdir)
       end
+    end
+
+    def rake(args)
+      lock = locked
+      vm = vm(lock)
+      picorake = fetch_gem(lock, "picorake")
+      @shell.exec(File.join(picorake.dir, "exe", "picorake"), *args, env: { "PICORUBY" => vm }, chdir: project.root)
+    end
+
+    def fetch_gem(lock, name, only: nil)
+      gem = lock.gems[name]
+      raise Error, "pico.lock に #{name} がありません。pico lock を回してください" if gem.nil?
+
+      checkout = Checkout.new(project.path(".pico", name), @shell)
+      checkout.fetch(gem["source"], gem["revision"].to_s, only: only)
+      checkout
     end
 
     def test_options(args)
