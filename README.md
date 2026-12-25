@@ -105,3 +105,7 @@ PICO_E2E=full bundle exec rake test:e2e     # pico buildとpico runまで
 ```
 
 `pico new` が書き込む初期のcommitは `templates/` の `pico.yml`、`pico.lock`、`build_config/host.rb`、`Gemfile` にあります。揃っているかは単体テストが確かめます（`Gemfile` を除く）。
+
+## ライセンス
+
+[MIT](LICENSE)
