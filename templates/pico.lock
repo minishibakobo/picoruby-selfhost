@@ -6,7 +6,7 @@ picoruby:
 gems:
   picorake:
     source: https://github.com/minishibakobo/picorake.git
-    revision: "7535d57d24c6799481852b15ed33be8a814af11d"
+    revision: "289fad4cc715e11e78fb7c061be24de5ce5eb922"
   picoruby-picotest-parallel:
     source: https://github.com/minishibakobo/picoruby-picotest-parallel.git
     revision: "1c6eef44f87a1f57b16b15043717454751b6a3d1"

@@ -76,7 +76,7 @@ projectの `.ruby-version` はPicoRubyを指しますが、CRubyが要る所で�
 ```ruby
 load File.join(MRUBY_ROOT, "build_config", "default.rb")
 MRuby.targets["host"].instance_eval do
-  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "7535d57d24c6799481852b15ed33be8a814af11d"
+  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "289fad4cc715e11e78fb7c061be24de5ce5eb922"
 end
 ```
 
