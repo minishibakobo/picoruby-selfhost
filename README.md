@@ -17,6 +17,8 @@ ln -s "$PWD/exe/pico" ~/.local/bin/pico    # PATHの通った場所ならどこ�
 
 `rbenv install` はPicoRubyをソースからbuildするので、CRubyとCコンパイラとOpenSSLが要り、数分かかります。ruby-buildにpicoruby-4.1.0が入った後は、`RUBY_BUILD_DEFINITIONS=` は要りません。
 
+macOSの `/usr/bin/pico` やnanoの `pico` は、同じ名前の別のコマンド（エディタ）です。`command -v pico` が上のlinkを指すように、置いた場所をPATHの `/usr/bin` より前にします。
+
 `pico` が使うPicoRubyは、環境変数 `PICORUBY`、rbenvの `picoruby-<版>`、PATHの `picoruby` の順に探します。
 
 ## 使う
@@ -74,7 +76,7 @@ projectの `.ruby-version` はPicoRubyを指しますが、CRubyが要る所で�
 ```ruby
 load File.join(MRUBY_ROOT, "build_config", "default.rb")
 MRuby.targets["host"].instance_eval do
-  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "c56e08a3ec30d5976b7a7aed01820bd71fdcfa83"
+  gem github: "minishibakobo/picorake", path: "mrbgems/picorake-spawn", checksum_hash: "7535d57d24c6799481852b15ed33be8a814af11d"
 end
 ```
 

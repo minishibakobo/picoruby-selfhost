@@ -28,10 +28,13 @@ if [ -z "${PICORUBY:-}" ]; then
   export PICORUBY
 fi
 mkdir "$tmp/bin"
-for tool in sh env git sed dirname readlink mktemp mkdir rm cat cp grep uname; do
+for tool in sh env git chmod basename sed dirname readlink mktemp mkdir rm cat cp grep uname; do
   ln -s "$(command -v $tool)" "$tmp/bin/$tool"
 done
-ln -s "$root/exe/pico" "$tmp/bin/pico"
+# PATH の pico は、同じ名前の editor (macOS の /usr/bin/pico、nano) のつもり
+printf '#!/bin/sh\necho editor\nexit 9\n' >"$tmp/bin/pico"
+chmod +x "$tmp/bin/pico"
+pico() { "$root/exe/pico" "$@"; }
 PATH=$tmp/bin
 for tool in ruby rake bundle; do ! command -v $tool || { echo "CRuby が PATH に残っています" >&2; exit 1; }; done
 

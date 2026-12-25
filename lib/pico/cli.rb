@@ -163,7 +163,9 @@ module Pico
       lock = locked
       vm = vm(lock)
       picorake = fetch_gem(lock, "picorake")
-      @shell.exec(File.join(picorake.dir, "exe", "picorake"), *args, env: { "PICORUBY" => vm }, chdir: project.root)
+      # Rakefile の sh "pico" が、同じ名前の editor (macOS の /usr/bin/pico、nano) でなくこの pico に届くようにする
+      path = [File.expand_path("../../exe", LIB), @env["PATH"]].compact.join(":")
+      @shell.exec(File.join(picorake.dir, "exe", "picorake"), *args, env: { "PICORUBY" => vm, "PATH" => path }, chdir: project.root)
     end
 
     def fetch_gem(lock, name, only: nil)

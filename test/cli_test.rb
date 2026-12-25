@@ -41,7 +41,7 @@ class CLITest < PicoCase
     assert_equal 0, cli("rake", "-T", "a b")
     call = @shell.calls.last
     assert_equal ["#{dir}/exe/picorake", "-T", "a b"], call[:argv]
-    assert_equal({ "PICORUBY" => RbConfig.ruby }, call[:env])
+    assert_equal({ "PICORUBY" => RbConfig.ruby, "PATH" => "#{ROOT}/exe" }, call[:env])
     assert_equal project_root, call[:chdir]
   end
 
