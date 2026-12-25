@@ -1,0 +1,12 @@
+# pico lock が書く。手で編集しない
+picoruby:
+  source: https://github.com/picoruby/picoruby.git
+  revision: 9ac66c5331ae190e65ebe9051c4c80fd7b3fc84a
+  version: 4.1.0
+gems:
+  picorake:
+    source: https://github.com/minishibakobo/picorake.git
+    revision: 21e7c7f01de2db9c3f707f487d7ee2797638c404
+  picoruby-picotest-parallel:
+    source: https://github.com/minishibakobo/picoruby-picotest-parallel.git
+    revision: 1c6eef44f87a1f57b16b15043717454751b6a3d1

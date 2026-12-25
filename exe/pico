@@ -1,0 +1,4 @@
+#!/usr/bin/env ruby
+require_relative "../lib/pico"
+
+exit Pico::CLI.new.run(ARGV)
