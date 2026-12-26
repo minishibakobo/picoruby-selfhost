@@ -1,8 +1,23 @@
 # picoruby-selfhost
 
-PicoRubyのprojectを、PicoRubyだけで作って、動かして、テストする道具です。コマンドは `pico`。
+PicoRubyを入れたら、あとは `pico` だけ。CRubyなしで、作る・動かす・テストする。同じテストが、手元でもwasmでもESP32（QEMU）でも走ります。
 
-`pico` 自身もPicoRubyで動きます。CRubyが要るのは、PicoRubyを入れる時と、下の「CRubyが要る時」にある場合だけです。
+`pico` は、PicoRuby版の `cargo` のようなコマンドです。projectの雛形、実行、テスト、版の固定を1つで受け持ちます。
+
+- **`pico` 自身もPicoRubyで動く。** CRubyが要るのは、PicoRubyを入れる時と、下の「CRubyが要る時」にある場合だけです。
+- **同じテストを3つのPicoRubyで回せる。** `pico test` は自分のマシン、`--vm wasm` はNode.js、`--vm esp32` はQEMUのESP32-S3で動かします。
+- **どのPicoRubyで動くかをprojectが覚えている。** `pico.lock` にcommitを記録し、違うPicoRubyで動かそうとすると止まります。
+
+どのprojectでも同じ操作は `pico`、そのprojectだけの手順は `Rakefile` に書いて `pico rake` で動かします。`rails` コマンドと `rake` の使い分けと同じです。書き方は `rake` と同じで、使える範囲は[picorake](https://github.com/minishibakobo/picorake)にあります。
+
+```sh
+pico new blink     # 作る
+pico run main.rb   # 動かす
+pico test          # テストする
+pico rake hi       # Rakefileに書いたtaskを動かす
+```
+
+テストの実行はpicotest、taskはpicorake、`Gemfile` のgemはpicoruby-bundler、板への書き込みはR2P2-dev-harnessに任せます。`pico` は、それらを正しい版で揃えて呼び出す入口です。
 
 ## 入れる
 
