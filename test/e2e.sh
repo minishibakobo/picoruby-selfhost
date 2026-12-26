@@ -24,12 +24,17 @@ expect() {
 
 
 if [ -z "${PICORUBY:-}" ]; then
-  PICORUBY=$(command -v picoruby) || { echo "PICORUBY に picoruby の場所を入れてください" >&2; exit 1; }
+  # 下で PATH を絞ると rbenv も見えなくなるので、exe/pico と同じ順で先に探しておく
+  PICORUBY=$(rbenv prefix "$(cat "$root/.ruby-version")" 2>/dev/null)/bin/picoruby
+  [ -x "$PICORUBY" ] || PICORUBY=$(command -v picoruby) || { echo "PICORUBY に picoruby の場所を入れてください" >&2; exit 1; }
   export PICORUBY
 fi
 mkdir "$tmp/bin"
 for tool in sh env git chmod basename sed dirname readlink mktemp mkdir rm cat cp grep uname; do
-  ln -s "$(command -v $tool)" "$tmp/bin/$tool"
+  # printf のような shell の組み込みは command -v が path を返さず、壊れた link になる
+  at=$(command -v $tool)
+  [ -x "$at" ] && [ "${at#/}" != "$at" ] || { echo "$tool の path が分かりません: $at" >&2; exit 1; }
+  ln -s "$at" "$tmp/bin/$tool"
 done
 # wasm は Node.js がある時だけ
 for tool in node curl tar gzip; do ! found=$(PATH=$everything command -v $tool) || ln -s "$found" "$tmp/bin/$tool"; done

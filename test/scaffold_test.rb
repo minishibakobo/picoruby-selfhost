@@ -11,7 +11,10 @@ class ScaffoldTest < PicoCase
 
   # 書き込む PicoRuby の版が、どの file でも同じこと
   def test_one_version_everywhere
-    version = project.version
+    # project helper は pico.yml を書き換えるので、雛形のままの物を見る
+    Pico::Scaffold.new("blink", @tmp).create
+    version = Pico::Project.new("#{@tmp}/blink").version
+    assert_equal version, Pico::Project.new(ROOT).version
     assert_equal version, Pico::Lock.default.version
     assert_equal "picoruby-#{version}\n", File.read("#{@tmp}/blink/.ruby-version")
     assert_equal "picoruby-#{version}\n", File.read("#{ROOT}/.ruby-version")

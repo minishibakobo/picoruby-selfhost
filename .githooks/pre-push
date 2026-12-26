@@ -1,0 +1,20 @@
+#!/bin/sh
+# 動きに関わる file を変えた push の前に、単体テストを回す (数秒)。落ちたら push しない。
+# 有効にする: git config core.hooksPath .githooks (Claude Code では .claude/settings.json が session の始めに行う)
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+changed=
+while read -r _ local _ remote; do
+  [ "$local" = $zero ] && continue
+  if [ "$remote" = $zero ] || ! git cat-file -e "$remote" 2>/dev/null; then changed=all; continue; fi
+  changed="$changed$(git diff --name-only "$remote" "$local")
+"
+done
+# 文書だけの push では回さない
+printf '%s\n' "$changed" | grep -qE '^(all|exe/|lib/|test/|templates/|ruby-build/|pico\.)' || exit 0
+if [ -n "$(git status --porcelain)" ]; then
+  echo "pre-push: commit していない変更があります。テストが push する中身と違う物を見てしまうので、先に片付けてください" >&2
+  exit 1
+fi
+out=$("$root/exe/pico" test 2>&1) || { echo "$out"; echo "pre-push: テストが落ちたので push しません" >&2; exit 1; }
+echo "pre-push: $(echo "$out" | grep -ao 'Total: .*' | tail -1)"

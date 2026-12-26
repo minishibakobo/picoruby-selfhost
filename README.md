@@ -136,7 +136,10 @@ Linux (x86_64) で、上の「使う」と「ほかのVMでテストする」、
 ./exe/pico test           # 単体テスト
 sh test/e2e.sh            # CRubyの無いPATHで、pico newからpico lockまで
 sh test/e2e.sh full       # CRubyが要る所まで。10分ほどかかる
+sh test/verify.sh         # host、wasm、ESP32を全部回して結果の表を出す
 ```
+
+`git config core.hooksPath .githooks` で、pushの前に単体テストが走り、落ちたらpushを止めます（Claude Codeでは自動で有効になります）。確かめて報告するまでの手順は `.claude/skills/picoruby-verify/` にあります。
 
 ## ライセンス
 

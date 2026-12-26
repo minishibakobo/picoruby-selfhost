@@ -20,6 +20,13 @@ class RunTestsTest < PicoCase
     assert_true out.include?("nosuch")
   end
 
+  # VM ごと落ちた時の stderr は一時 file にしか無い。消す前に出す
+  def test_shows_why_a_test_process_died
+    status, out = run_with("class BlinkTest < Picotest::Test\n  def test_a\n    $stderr.puts 'last words'\n    exit 3\n  end\nend\n")
+    assert_equal 1, status
+    assert_true out.include?("last words")
+  end
+
   # picotest は test の中の LoadError を握り潰すので、shim が require を元に戻す
   def test_missing_require_inside_a_test
     status, out = run_with("class BlinkTest < Picotest::Test\n  def test_a\n    require 'nosuch'\n    assert(true)\n  end\nend\n")
