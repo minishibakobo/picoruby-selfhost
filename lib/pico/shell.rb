@@ -17,7 +17,7 @@ module Pico
     # PicoRuby の exec は env と chdir を受け取らない
     def exec(*argv, env: {}, chdir: Dir.pwd)
       $stdout.flush
-      env.each { |key, value| value ? ENV[key] = value : ENV.delete(key) }
+      env.each { |key, value| value ? ENV[key] = "#{value}" : ENV.delete(key) }
       Dir.chdir(chdir)
       Kernel.exec(*argv)
     rescue SystemCallError

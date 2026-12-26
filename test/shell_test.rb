@@ -30,4 +30,10 @@ class ShellTest < PicoCase
     status, out = sh(%q(RUBYLIB="$RUBYLIB" "$RUBY" -e 'require "pico"; Pico::Shell.new.exec("sh", "-c", "echo $A $PWD; exit 4", env: { "A" => "1" }, chdir: "/")'))
     assert_equal [4, "1 /\n"], [status, out]
   end
+
+  def test_exec_passes_a_part_of_a_longer_string_as_it_is
+    script = 'require "pico"; Pico::Shell.new.exec("sh", "-c", "echo $A", env: { "A" => ("x" * 40 + "/tail")[0, 40] })'
+    status, out = sh("RUBYLIB=\"$RUBYLIB\" \"$RUBY\" -e '#{script}'")
+    assert_equal [0, "#{"x" * 40}\n"], [status, out]
+  end
 end
