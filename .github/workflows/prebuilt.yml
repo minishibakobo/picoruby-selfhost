@@ -1,10 +1,13 @@
 # build 済みの PicoRuby (Linux x86_64) を Release に置く。Claude Code Web などで、毎回 build せずに数秒で入れるため。
-# 回すのは PicoRuby の版ごとに一度だけ: git tag picoruby-<版>-linux-x86_64 && git push origin <tag>
+# 回すのは PicoRuby の版ごとに一度だけ、手で
 name: prebuilt
 
 on:
-  push:
-    tags: ["picoruby-*-linux-x86_64"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: PicoRuby の版 (ruby-build/picoruby-<版> があること)
+        default: 4.1.0
 
 permissions:
   contents: write
@@ -17,7 +20,7 @@ jobs:
     env:
       LC_ALL: C.UTF-8
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
+      TAG: picoruby-${{ inputs.version }}-linux-x86_64
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
@@ -36,4 +39,4 @@ jobs:
           sha256sum "$TAG.tar.xz" | tee "$TAG.tar.xz.sha256"
           "$RUNNER_TEMP/$name/bin/picoruby" --version >notes
           echo "ruby-build/$name で build したもの。licence は中の LEGAL と、入っている gem の各 file" >>notes
-          gh release create "$TAG" "$TAG.tar.xz" "$TAG.tar.xz.sha256" --title "$TAG" --notes-file notes
+          gh release create "$TAG" --target "$GITHUB_SHA" "$TAG.tar.xz" "$TAG.tar.xz.sha256" --title "$TAG" --notes-file notes
