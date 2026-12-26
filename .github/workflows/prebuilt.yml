@@ -1,0 +1,39 @@
+# build 済みの PicoRuby (Linux x86_64) を Release に置く。Claude Code Web などで、毎回 build せずに数秒で入れるため。
+# 回すのは PicoRuby の版ごとに一度だけ: git tag picoruby-<版>-linux-x86_64 && git push origin <tag>
+name: prebuilt
+
+on:
+  push:
+    tags: ["picoruby-*-linux-x86_64"]
+
+permissions:
+  contents: write
+
+jobs:
+  picoruby:
+    # 動かす側の glibc に合わせる
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LC_ALL: C.UTF-8
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+      - run: |
+          name=${TAG%-linux-x86_64}
+          git clone --quiet --depth 1 https://github.com/rbenv/ruby-build "$RUNNER_TEMP/ruby-build"
+          "$RUNNER_TEMP/ruby-build/bin/ruby-build" "ruby-build/$name" "$RUNNER_TEMP/$name"
+          # build した場所と違う所でも動くこと
+          mv "$RUNNER_TEMP/$name" "$RUNNER_TEMP/moved"
+          PICORUBY="$RUNNER_TEMP/moved/bin/picoruby" ./exe/pico test
+          PICORUBY="$RUNNER_TEMP/moved/bin/picoruby" sh test/e2e.sh
+          mv "$RUNNER_TEMP/moved" "$RUNNER_TEMP/$name"
+          tar -C "$RUNNER_TEMP" -cJf "$TAG.tar.xz" "$name"
+          sha256sum "$TAG.tar.xz" | tee "$TAG.tar.xz.sha256"
+          "$RUNNER_TEMP/$name/bin/picoruby" --version >notes
+          echo "ruby-build/$name で build したもの。licence は中の LEGAL と、入っている gem の各 file" >>notes
+          gh release create "$TAG" "$TAG.tar.xz" "$TAG.tar.xz.sha256" --title "$TAG" --notes-file notes
