@@ -87,7 +87,7 @@ pico run --vm esp32 main.rb    # --vm はFILEの前に書く。後ろはFILEへ�
 |---|---|---|
 | 付けない（自分のマシン） | 無し | 0.1秒 |
 | `--vm wasm` | Node.jsとcurl | 0.6秒。初回だけnpmからPicoRuby.wasmを取る |
-| `--vm esp32` | `R2P2_DEV_HARNESS` に[R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)の場所。先にその中で `rake esp32:qemu:setup`（約4分、3.2 GB。Linux x86_64のみ） | 11秒。classごとにQEMUでESP32-S3を起動する |
+| `--vm esp32` | `R2P2_DEV_HARNESS` に[R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)の場所。先にその中で `rake esp32:qemu:setup`（Linux x86_64か、Apple Containerを入れたMac） | 11秒。classごとにQEMUでESP32-S3を起動する |
 
 - テストを集めて結果をまとめるのは自分のマシンのPicoRubyで、testのclassを1つずつ、選んだVMで動かします。
 - PicoRuby.wasmは `pico.lock` のチェックサムと、作られた元のcommitを確かめてから使います。ESP32は、R2P2-dev-harnessのfirmwareのPicoRubyが `pico.lock` のcommitと違えば止まります。
@@ -172,7 +172,7 @@ gem "rainbow"
 
 ## 確かめた範囲
 
-Linux (x86_64) で、上の「使う」と「ほかのVMでテストする」、「CRubyが要る時」を動かしました。macOSと、`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
+Linux (x86_64) で、上の「使う」と「ほかのVMでテストする」、「CRubyが要る時」を動かしました。macOS 27.2.1 (arm64) では、「使う」と「ほかのVMでテストする」を動かしました。macOSでの「CRubyが要る時」と、`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
 
 ## 開発
 
