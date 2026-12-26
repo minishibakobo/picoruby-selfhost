@@ -52,7 +52,7 @@ pico test
 | `pico test [FILTER] [-j N]` | `test/` のpicotestを並列に回す。初回だけpicotestを取得する |
 | `pico rake [ARGS]` | projectの `Rakefile` を[picorake](https://github.com/minishibakobo/picorake)で回す。初回だけpicorakeを取得する |
 | `pico console` | picoirb（本家のIRB）を開く。`mrblib/` のfileを `require` できる |
-| `pico lock` | `pico.lock` を書き直す |
+| `pico lock [PLUGIN]` | `pico.lock` を書き直す。`PLUGIN` を付けると、そのpluginを最新のcommitにする |
 | `pico build` | `build_config/host.rb` や `Gemfile` を足したprojectでだけ使う |
 
 終了コードは動かしたものをそのまま返します。`pico` 自身のエラーは1、使い方の間違いは2、要る道具が無い時は127です。
@@ -93,6 +93,37 @@ pico run --vm esp32 main.rb    # --vm はFILEの前に書く。後ろはFILEへ�
 - PicoRuby.wasmは `pico.lock` のチェックサムと、作られた元のcommitを確かめてから使います。ESP32は、R2P2-dev-harnessのfirmwareのPicoRubyが `pico.lock` のcommitと違えば止まります。
 - どちらのVMでも `sh` や `system` は使えません。wasmから見えるfileは、動かすscriptと `mrblib/`（テストでは `lib/` と `test/` も）だけです。
 - QEMUで分かるのは、ESP32のメモリとCPUでRubyの処理が通ることまでです。GPIO、BLE、USBなど、板の部品の動きは実機で確かめます。
+
+## サブコマンドを足す
+
+別のrepoの道具を、`pico` のサブコマンドとして使えます。`pico.yml` に名前とrepoを書き、`pico lock` を回します。
+
+```yaml
+plugins:
+  spinel: minishibakobo/spinel-mrbgem    # GitHubのowner/repo。ほかのgitのURLも書ける
+```
+
+```sh
+pico lock                                     # commitをpico.lockに記録する
+pico spinel kernel.rb Calc.add -o calc        # 記録したcommitのspinel-mrbgemが動く
+pico lock spinel                              # spinelだけを最新にする
+```
+
+動くのは、`pico.yml` に書いて `pico.lock` に記録した物だけです。`pico lock` を回しても、名指ししないpluginは進みません。取得した物は `.pico/plugins/` に置き、毎回commitと変更の有無を確かめます。
+
+### pluginを作る
+
+repoに、実行できる `exe/pico-<名前>` を置くだけです。`pico` のライブラリは要らず、どの言語で書いてもかまいません。
+
+```ruby
+#!/usr/bin/env ruby
+load File.expand_path("../my-tool.rb", __dir__)
+```
+
+- 引数はそのまま渡り、終了コードはそのまま返ります。今いるdirectoryで動きます。
+- `ruby` はCRubyです（projectの `.ruby-version` がPicoRubyを指していても）。PicoRubyで動かす物は、環境変数 `PICORUBY` のPicoRubyを使います。
+- 環境変数 `PICO_ROOT` に、projectの場所が入ります。
+- 名前は英小文字・数字・`-` だけで、`pico` に組み込みのコマンドと同じ名前は使えません。
 
 ## CRubyが要る時
 

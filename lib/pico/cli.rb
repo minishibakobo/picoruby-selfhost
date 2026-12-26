@@ -11,7 +11,7 @@ module Pico
         pico rake [ARGS]            Rakefile の task を picorake で回す
         pico console                picoirb を開く
         pico build                  build_config/host.rb や Gemfile を足した時に build する
-        pico lock                   pico.lock を書き直す
+        pico lock [PLUGIN]          pico.lock を書き直す。PLUGIN を付けると、その plugin を最新にする
         pico flash                  板に焼く (rp2040 / esp32)
     TEXT
     LIB = File.expand_path(__dir__)
@@ -25,7 +25,7 @@ module Pico
 
     def run(argv)
       command, *args = argv
-      usage_error if %w[build lock console flash].include?(command) && !args.empty?
+      usage_error if %w[build console flash].include?(command) && !args.empty?
       case command
       when "new" then create(args)
       when "run" then run_file(args)
@@ -33,10 +33,10 @@ module Pico
       when "rake" then rake(args)
       when "console" then host? ? console : target.console
       when "build" then host? ? build : target.build
-      when "lock" then lock
+      when "lock" then lock(args)
       when "flash" then host? ? raise(Error, "target host には焼く相手がありません") : target.flash
-      when "help", "--help", "-h" then puts USAGE
-      else usage_error
+      when "help", "--help", "-h" then help
+      else plugin(command, args)
       end
       0
     rescue Error => e
@@ -131,7 +131,8 @@ module Pico
     # picoruby-bundler は自分の VM を作る。PICORUBY があるとそちらを使ってしまう
     def bundler_env = CRuby.env(@shell, project.root, @env).merge("PICORUBY" => nil)
 
-    def lock
+    def lock(args)
+      usage_error if args.size > 1 || (args.any? && !project.plugins.key?(args.first))
       default = Lock.default
       tag = "refs/tags/#{project.version}"
       # 注釈付き tag は ^{} の行が commit を指すので先に見る
@@ -142,10 +143,11 @@ module Pico
       picoruby = { "version" => project.version, "source" => default.source, "revision" => revision }
       wasm = default.version == project.version ? default.wasm : Wasm.entry(project.version, @shell)
       $stderr.puts "pico: npm に PicoRuby.wasm #{project.version} が無いので、--vm wasm は使えません" if wasm.nil?
-      fresh = Lock.new(picoruby, default.gems, wasm)
+      plugins = lock_plugins(args.first)
+      fresh = Lock.new(picoruby, default.gems, wasm, plugins)
       if project.build_config?
         host_build.build(fresh)
-        fresh = Lock.new(picoruby, default.gems.merge(host_build.gems), wasm)
+        fresh = Lock.new(picoruby, default.gems.merge(host_build.gems), wasm, plugins)
       end
       File.write(project.lock_path, fresh.dump)
       puts "pico.lock を書きました"
@@ -187,6 +189,50 @@ module Pico
       # Rakefile の sh "pico" が、同じ名前の editor (macOS の /usr/bin/pico、nano) でなくこの pico に届くようにする
       path = [File.expand_path("../../exe", LIB), @env["PATH"]].compact.join(":")
       @shell.exec(File.join(picorake.dir, "exe", "picorake"), *args, env: { "PICORUBY" => vm, "PATH" => path }, chdir: project.root)
+    end
+
+    def help
+      puts USAGE
+      return if Project.root_of(@dir).nil? || project.plugins.empty?
+
+      puts "\nこの project の plugin:"
+      project.plugins.each { |name, source| puts "  pico #{name}  (#{source})" }
+    end
+
+    # pico.yml の plugins に書いた repo の exe/pico-NAME を、pico.lock の commit で動かす。
+    # 約束: 引数と終了コードはそのまま。PICO_ROOT は project、PICORUBY は PicoRuby、PATH の ruby は CRuby
+    def plugin(name, args)
+      usage_error if name.nil? || Project.root_of(@dir).nil?
+      source = project.plugins[name]
+      if source.nil?
+        raise Error.new("#{name} というコマンドはありません。plugin なら pico.yml の plugins に「#{name}: owner/repo」と書いて pico lock を回してください\n\n#{USAGE}", 2)
+      end
+      entry = locked.plugins[name]
+      raise Error, "plugin #{name} が pico.lock と違います。pico lock を回してください" if entry.nil? || entry["source"] != source
+
+      env = CRuby.select(@shell, project.root, @env)
+      env = env.merge("PICO_ROOT" => project.root, "PICORUBY" => VM.verify(RbConfig.ruby, locked, @shell))
+      @shell.exec(fetch_plugin(name, entry), *args, env: env, chdir: @dir)
+    end
+
+    def fetch_plugin(name, entry)
+      checkout = Checkout.new(project.path(".pico", "plugins", name), @shell)
+      checkout.fetch(entry["source"], entry["revision"].to_s)
+      command = File.join(checkout.dir, "exe", "pico-#{name}")
+      raise Error, "#{entry["source"]} に exe/pico-#{name} (実行できる file) がありません" unless File.executable?(command)
+
+      command
+    end
+
+    # 取得元が同じ plugin は、名指しされない限り今の commit のままにする
+    def lock_plugins(update)
+      old = File.file?(project.lock_path) ? Lock.load(project.lock_path).plugins : {}
+      project.plugins.map do |name, source|
+        entry = old[name] if name != update && old[name] && old[name]["source"] == source
+        entry ||= { "source" => source, "revision" => @shell.capture("git", "ls-remote", source, "HEAD").split.first.to_s }
+        fetch_plugin(name, entry)
+        [name, entry]
+      end.to_h
     end
 
     def fetch_gem(lock, name, only: nil)
