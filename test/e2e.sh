@@ -68,7 +68,7 @@ if command -v node >/dev/null; then
   echo 'require "nosuch"' >on.rb
   expect 1 "nosuch" pico run --vm wasm on.rb
   spaced="$tmp/with space"
-  cp -r . "$spaced"
+  cp -R . "$spaced"
   cd "$spaced"
   expect 0 "Total: success: 1, failure: 0" pico test --vm wasm
   printf 'class LateTest < Picotest::Test\n  def test_a\n    require "nosuch"\n    assert(true)\n  end\nend\n' >test/late_test.rb
