@@ -34,8 +34,8 @@ description: >-
 ## 3. テストが落ちた時、直す前に疑う物
 
 1. **自分の足場。** 「CRuby の無い PATH」を手で作らない。`test/e2e.sh` が作る物を使う (`command -v printf` は path を返さず、壊れた link になる)
-2. **同時に走らせたこと。** 一時 file の名前が秒だけの物は衝突する。名前には `rand` を入れる
-3. **この container。** 止めた process の回収が遅く、picorake の `test_timeout_kills_grandchildren_in_the_process_group` は、いつも落ちる
+2. **同時に走らせたこと。** 一時 file の名前が秒だけの物は衝突する。名前には `Time.now.usec` を足す (mruby/c に `rand` は無い)
+3. **「いつもの失敗」。** 見逃す習慣が付くと、本物の失敗も見逃す。原因を調べて、テストか実装を直す
 4. **落ちた理由を捨てていないか。** `| tail` や `>/dev/null` で切らず、`tmp/work/` に全部残してから読む。捨てると、再現しない失敗の原因は二度と分からない
 
 逆に、壊したのに通ったら、それはテストの穴。塞いでから先へ進む。
