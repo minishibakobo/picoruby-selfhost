@@ -17,7 +17,7 @@ description: >-
 |---|---|---|
 | pico を commit・push する前 | `R2P2_DEV_HARNESS=<path> sh test/verify.sh` | host、CRuby の無い PATH での通し、wasm、ESP32 のどれかが落ちたか、飛ばした |
 | pico を push する時 | `.githooks/pre-push` (自動) | 単体テストが落ちた、commit していない変更が残っている |
-| picorake を push する前 | `bin/test`、続けて `bin/compat` | 前の版のテストが、今のコードで落ちる |
+| picorake を push する時 | `.githooks/pre-push` (自動。`bin/test` と `bin/compat`) | テストが落ちた、remote にある版のテストが今のコードで落ちる |
 | harness の QEMU の版か build を変えた | `rake esp32:qemu:setup esp32:qemu:check esp32:qemu:pack` | 作り直しを忘れると `ruby tools/esp32/qemu_board_test.rb` が落ちる |
 | cloud の setup を変えた | `tools/cloud/setup.sh` の最後に出る秒数 | 240 秒を超えると WARNING。約5分を超えると環境がキャッシュされず、session ごとに毎回回る |
 
