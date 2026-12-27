@@ -69,6 +69,7 @@ picoruby: 4.1.0
 `pico.lock` は `pico lock` だけが書き、commitします。PicoRubyの版とcommit、`pico test` と `pico rake` が使うpicoruby-picotest-parallelとpicorakeのcommit、`--vm wasm` が使うPicoRuby.wasmのチェックサムが入ります。
 
 - `pico run`、`pico test`、`pico rake`、`pico console` は、動いているPicoRubyが `pico.lock` の版とcommitでなければ止まります。
+- `pico build` が取ったPicoRubyの写しは、commitごとに `~/.cache/pico/picoruby/`（`XDG_CACHE_HOME` があればその下）に残り、同じcommitを使うほかのprojectはそこから始めます。消しても、次に取り直します。
 - `pico test` は、picotestをPicoRubyのrepoの同じcommitから取ります。取得したものは `.pico/`（gitignore済み）に置き、submoduleは使いません。
 - gitのcommitは中身のハッシュなので、チェックサムとして使います。取得したtreeに変更が無いことも毎回確かめます。
 - PicoRubyの版を変える時は、`pico.yml` と `.ruby-version` を書き換えて `pico lock` を回します。

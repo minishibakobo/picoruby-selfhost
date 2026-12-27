@@ -3,14 +3,17 @@ module Pico
   class Checkout
     attr_reader :dir
 
-    def initialize(dir, shell)
+    # keep は、取った checkout の写しを commit ごとに残す directory。同じ commit を使うほかの project が、取り直さずに済む
+    def initialize(dir, shell, keep: nil)
       @dir = dir
       @shell = shell
+      @keep = keep
     end
 
     # only を渡すと、その directory だけを取る
     def fetch(source, revision, only: nil)
       return verify(revision, only) if head == revision
+      return start_from_copy(source, revision) if @keep && !File.exist?(@dir) && usable_copy?(revision)
 
       if File.exist?(File.join(@dir, ".git"))
         verify_clean
@@ -23,6 +26,7 @@ module Pico
       git("fetch", "--quiet", "--depth", "1", *(only ? ["--filter=blob:none"] : []), "origin", revision)
       git("checkout", "--quiet", revision)
       verify(revision, only)
+      keep_copy(revision) if @keep
     end
 
     # git の commit は中身のハッシュなので、HEAD と「変更が無いこと」で中身まで確かめたことになる
@@ -46,6 +50,42 @@ module Pico
     end
 
     private
+
+    def copy(revision) = File.join(@keep, revision)
+
+    # 変わってしまった写しは捨てる。取り直した物がまた写しになる
+    def usable_copy?(revision)
+      return false unless File.exist?(copy(revision))
+      return true if @shell.try("git", "-C", copy(revision), "status", "--porcelain") == ""
+
+      @shell.run("rm", "-rf", copy(revision))
+      false
+    end
+
+    def start_from_copy(source, revision)
+      @shell.run("mkdir", "-p", File.dirname(@dir))
+      copy_tree(copy(revision), @dir)
+      git("remote", "set-url", "origin", source)
+      verify(revision)
+    end
+
+    # 途中で切れた写しを使わないよう、できてから名前を付ける。ほかの project が先に置いていれば、それを使う
+    def keep_copy(revision)
+      return if File.exist?(copy(revision))
+
+      part = "#{copy(revision)}.#{Process.pid}"
+      @shell.run("mkdir", "-p", @keep)
+      copy_tree(@dir, part)
+      File.rename(part, copy(revision))
+    rescue SystemCallError
+      @shell.run("rm", "-rf", part)
+    end
+
+    # 中身を共有する写しにできる disk では、場所も時間も取らない
+    def copy_tree(from, to)
+      share = @shell.capture("uname").strip == "Darwin" ? ["-Rc"] : ["-R", "--reflink=auto"]
+      @shell.run("cp", *share, from, to)
+    end
 
     def git(*args) = @shell.run("git", "-C", @dir, *args)
 

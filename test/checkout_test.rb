@@ -39,6 +39,25 @@ class CheckoutTest < PicoCase
     assert_equal "mine", File.read("#{@tmp}/work/lib/a.rb")
   end
 
+  # 2つ目の project は、取りに行かずに手元の写しから始める
+  def test_starts_from_the_kept_copy
+    kept = "#{@tmp}/cache/pico"
+    Pico::Checkout.new("#{@tmp}/first", Pico::Shell.new, keep: kept).fetch(@source, @new)
+    sh("mv '#{@tmp}/source' '#{@tmp}/gone'")
+    second = Pico::Checkout.new("#{@tmp}/second", Pico::Shell.new, keep: kept)
+    second.fetch(@source, @new)
+    assert_equal ["2", @new], [File.read("#{@tmp}/second/lib/a.rb"), second.entry["revision"]]
+    assert_equal [@new], Dir.children(kept)
+  end
+
+  def test_a_changed_copy_is_fetched_again
+    kept = "#{@tmp}/cache"
+    Pico::Checkout.new("#{@tmp}/first", Pico::Shell.new, keep: kept).fetch(@source, @new)
+    write("cache/#{@new}/lib/a.rb", "changed")
+    Pico::Checkout.new("#{@tmp}/second", Pico::Shell.new, keep: kept).fetch(@source, @new)
+    assert_equal ["2", "2"], [File.read("#{@tmp}/second/lib/a.rb"), File.read("#{kept}/#{@new}/lib/a.rb")]
+  end
+
   def test_continues_an_interrupted_fetch
     sh("git init -q '#{@tmp}/work' && git -C '#{@tmp}/work' remote add origin '#{@source}'")
     @checkout.fetch(@source, @new)
