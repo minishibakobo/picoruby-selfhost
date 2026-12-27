@@ -5,6 +5,13 @@ module Pico
   class HostBuild
     KEEP = File.join(ENV["XDG_CACHE_HOME"] || File.join(ENV["HOME"], ".cache"), "pico", "picoruby")
 
+    # 同じ source の compile を、project をまたいで使い回す。ccache が無ければ何も変えない
+    def self.ccache(shell, dir, env = ENV)
+      return {} if env["CC"].to_s.include?("ccache") || shell.try("ccache", "--version").nil?
+
+      { "CC" => "ccache #{env["CC"] || "gcc"}", "CCACHE_BASEDIR" => dir, "CCACHE_NOHASHDIR" => "1", "CCACHE_COMPILERCHECK" => "content" }
+    end
+
     def initialize(project, shell)
       @project = project
       @shell = shell
@@ -13,7 +20,7 @@ module Pico
 
     def build(lock)
       Checkout.new(@dir, @shell, keep: KEEP).fetch(lock.source, lock.revision)
-      env = CRuby.env(@shell, @dir)
+      env = CRuby.env(@shell, @dir).merge(HostBuild.ccache(@shell, @dir))
       discard_stale_build(lock)
       @shell.run("rake", env: env.merge("MRUBY_CONFIG" => @project.build_config), chdir: @dir)
     end
