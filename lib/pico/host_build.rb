@@ -3,6 +3,8 @@ require "digest"
 module Pico
   # build_config/host.rb がある project の VM。C 拡張の mrbgem を足す時だけ使う
   class HostBuild
+    KEEP = File.join(ENV["XDG_CACHE_HOME"] || File.join(ENV["HOME"], ".cache"), "pico", "picoruby")
+
     def initialize(project, shell)
       @project = project
       @shell = shell
@@ -10,7 +12,7 @@ module Pico
     end
 
     def build(lock)
-      Checkout.new(@dir, @shell).fetch(lock.source, lock.revision)
+      Checkout.new(@dir, @shell, keep: KEEP).fetch(lock.source, lock.revision)
       env = CRuby.env(@shell, @dir)
       discard_stale_build(lock)
       @shell.run("rake", env: env.merge("MRUBY_CONFIG" => @project.build_config), chdir: @dir)
