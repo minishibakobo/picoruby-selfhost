@@ -1,5 +1,5 @@
 module Pico
-  # --vm で選ぶ、host 以外の VM。command は [argv の頭, 環境変数] を返す。
+  # --vm で選ぶ VM。command は [argv の頭, 環境変数] を返す。
   # どの command も `command SCRIPT [ARGS]` で SCRIPT を動かし、その exit の値で終わる。例外で終われば0以外
   module OtherVM
     NAMES = %w[wasm esp32]

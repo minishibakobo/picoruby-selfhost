@@ -2,10 +2,9 @@ require "yaml"
 
 module Pico
   class Project
-    TARGETS = %w[host rp2040 esp32 darwin]
-    COMMANDS = %w[new run test rake console build lock flash help]
+    COMMANDS = %w[new run test rake console build lock help]
 
-    attr_reader :root, :target, :version, :plugins
+    attr_reader :root, :version, :plugins
 
     def self.find(dir)
       root = root_of(dir)
@@ -30,9 +29,7 @@ module Pico
       @root = root
       settings = YAML.load(File.read(path("pico.yml")))
       settings = {} unless settings.is_a?(Hash)
-      @target = settings["target"]
       @version = settings["picoruby"]
-      raise Error, "pico.yml の target は #{TARGETS.join(" / ")} のどれかです: #{@target.inspect}" unless TARGETS.include?(@target)
       # 4.1 と書くと YAML は小数として読む
       unless @version.is_a?(String) && @version.match?(/\A\d+\.\d+\.\d+\z/)
         raise Error, "pico.yml の picoruby は 4.1.0 のように3つの数字で書きます: #{@version.inspect}"

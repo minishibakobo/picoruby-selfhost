@@ -10,13 +10,14 @@ class ProjectTest < PicoCase
   # 4.1 は YAML では小数になる
   def test_version_needs_three_numbers
     ["4.1", "master", "", "[4.1.0]"].each do |version|
-      write("pico.yml", "target: host\npicoruby: #{version}\n")
+      write("pico.yml", "picoruby: #{version}\n")
       assert_error("3つの数字") { Pico::Project.new(@tmp) }
     end
   end
 
-  def test_unknown_target
-    write("pico.yml", "target: pc98\npicoruby: 4.1.0\n")
-    assert_error("target") { Pico::Project.new(@tmp) }
+  # target を書いた古い pico.yml も、そのまま使える
+  def test_a_leftover_target_is_ignored
+    write("pico.yml", "target: esp32\npicoruby: 4.1.0\n")
+    assert_equal "4.1.0", Pico::Project.new(@tmp).version
   end
 end

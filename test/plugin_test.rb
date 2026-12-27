@@ -21,7 +21,7 @@ class PluginTest < PicoCase
   end
 
   def declare(plugins = "  hello: #{@source}\n")
-    write("blink/pico.yml", "target: host\npicoruby: 4.1.0\nplugins:\n#{plugins}")
+    write("blink/pico.yml", "picoruby: 4.1.0\nplugins:\n#{plugins}")
   end
 
   def run_pico(*args) = pico(*args.map { |arg| "'#{arg}'" }, dir: @root)

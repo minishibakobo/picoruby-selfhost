@@ -17,7 +17,7 @@ pico test          # テストする
 pico rake hi       # Rakefileに書いたtaskを動かす
 ```
 
-テストの実行はpicotest、taskはpicorake、`Gemfile` のgemはpicoruby-bundler、板への書き込みはR2P2-dev-harnessに任せます。`pico` は、それらを正しい版で揃えて呼び出す入口です。
+テストの実行はpicotest、taskはpicorake、`Gemfile` のgemはpicoruby-bundlerに任せます。`pico` は、それらを正しい版で揃えて呼び出す入口です。
 
 ## 入れる
 
@@ -63,7 +63,6 @@ pico test
 
 ```yaml
 name: blink
-target: host        # host / rp2040 / esp32 / darwin
 picoruby: 4.1.0
 ```
 
@@ -76,7 +75,7 @@ picoruby: 4.1.0
 
 ## ほかのVMでテストする
 
-`--vm` を付けると、同じテストやscriptをwasmやESP32のPicoRubyで動かします。`pico.yml` の `target` は変えません。
+`--vm` を付けると、同じテストやscriptをwasmやESP32のPicoRubyで動かします。
 
 ```sh
 pico test --vm wasm
@@ -159,20 +158,9 @@ gem "rainbow"
 
 `pico run` は、picoruby-bundlerが作る別のVMで動きます。そのPicoRubyのcommitはpluginが決めるので、`pico.lock` は効きません。`pico test` は `Gemfile` のgemを使えません。
 
-## ほかのtarget
-
-`pico` は板とAppleの環境にも対応しています。`pico.yml` の `target` を変えると、`build` と `run` の渡し先が変わり、`pico flash`（板に焼く）も使えます。既定は `host` で、自分のマシンで使うだけならこの節は要りません。
-
-| target | 渡す先 | checkoutの場所を入れる環境変数 | 使えるコマンド |
-|---|---|---|---|
-| `rp2040`、`esp32` | [R2P2-dev-harness](https://github.com/minishibakobo/R2P2-dev-harness)（先にその中で `bundle install`） | `R2P2_DEV_HARNESS` | `build`、`run FILE [秒数]`、`flash` |
-| `darwin`（macOSのみ。iOSとwatchOSは対象外） | [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | `R2P2_DARWIN` | `build`、`run FILE`、`console` |
-
-どれもmacOSとCRubyが要ります。PicoRubyの版とgemは渡す先が決めるので、`pico.lock` と `mrblib/` は効きません。`pico run` は1つのfileだけを送ります。`pico test` はtargetがどれでも自分のマシンで回ります。
-
 ## 確かめた範囲
 
-Linux (x86_64) で、上の「使う」と「ほかのVMでテストする」、「CRubyが要る時」を動かしました。macOS 27.2.1 (arm64) でも、同じ範囲を動かしました。`rp2040`・`esp32`・`darwin` への受け渡しは、まだ動かしていません。
+Linux (x86_64) で、上の「使う」と「ほかのVMでテストする」、「CRubyが要る時」を動かしました。macOS 27.2.1 (arm64) でも、同じ範囲を動かしました。
 
 ## 開発
 

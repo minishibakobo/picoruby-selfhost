@@ -37,9 +37,9 @@ class PicoCase < Picotest::Test
     file
   end
 
-  def project(target = "host")
+  def project
     Pico::Scaffold.new("blink", @tmp).create
-    write("blink/pico.yml", "target: #{target}\npicoruby: 4.1.0\n")
+    write("blink/pico.yml", "picoruby: 4.1.0\n")
     Pico::Project.new(File.join(@tmp, "blink"))
   end
 

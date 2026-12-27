@@ -62,7 +62,7 @@ class CLITest < PicoCase
   end
 
   def test_run_on_esp32
-    root = project("rp2040").root
+    root = project.root
     vm = harness
     assert_equal 0, cli("run", "--vm", "esp32", "main.rb", "--vm", "x")
     call = @shell.calls.last
@@ -121,15 +121,14 @@ class CLITest < PicoCase
 
   def test_yml_and_lock_disagree
     project
-    write("blink/pico.yml", "target: host\npicoruby: 4.2.0\n")
+    write("blink/pico.yml", "picoruby: 4.2.0\n")
     assert_equal 1, cli("run", "main.rb")
     assert_equal [], @shell.calls
   end
 
-  def test_nothing_to_build_or_flash
+  def test_nothing_to_build
     project
     assert_equal 0, cli("build")
-    assert_equal 1, cli("flash")
     assert_equal [], @shell.calls
   end
 
