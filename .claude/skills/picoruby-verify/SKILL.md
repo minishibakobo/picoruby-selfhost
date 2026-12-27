@@ -50,11 +50,13 @@ description: >-
 
 | 上げる物 | 揃える所 |
 |---|---|
-| PicoRuby | pico の `templates/pico.yml`・`templates/pico.lock`・`templates/ruby-version`・`pico.yml`・`pico.lock`・`.ruby-version`・`exe/pico`・`ruby-build/`、harness の `tools/esp32/qemu_pins.rb` (その後 pack) と `tools/cloud/setup_picoruby.sh`、picorake の `bin/picoruby-vm` |
+| PicoRuby | pico の `templates/pico.yml`・`templates/pico.lock`・`templates/ruby-version`・`pico.yml`・`pico.lock`・`.ruby-version`・`exe/pico`・`ruby-build/`、harness の `picoruby.lock` (その後 pack。`pico.lock` と同じ commit にする)、picorake の `bin/picoruby-vm` |
 | picorake | pico の2つの `pico.lock` と README の例。picorake は先に main へ、squash せずに入れる (`pico.lock` が commit を指すため) |
 | plugin | plugin の repo を先に main へ、squash せずに入れてから `pico lock <名前>` |
 
 pico の中の食い違いは単体テストが見つける。repo をまたぐ物は `--vm esp32` が firmware との違いで止まる。
+
+PicoRuby は最新の release に合わせる。pico が使う tarball と npm の wasm は、release にしか無い。
 
 ## 6. VM ごとの違い
 
