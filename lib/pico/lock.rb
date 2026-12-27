@@ -44,6 +44,9 @@ module Pico
       end
     end
 
+    # built は build が使った gem。pico の道具 (picorake など) は VM に入らないので、記録した版をそのまま使う
+    def build_differences(built) = differences(@gems.slice(*Lock.default.gems.keys).merge(built))
+
     private
 
     def describe(entry) = entry ? "#{entry["source"]} #{entry["revision"]}" : "無し"
