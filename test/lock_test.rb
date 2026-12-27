@@ -12,6 +12,15 @@ class LockTest < PicoCase
     assert_equal "1" * 40, Pico::Lock.load(file).revision
   end
 
+  # pico の新しい版が、別の版の picorake を勧めていても、project が記録した版のままでよい
+  def test_build_differences_leave_the_tools_to_the_project
+    tools = Pico::Lock.default.gems.transform_values { |entry| entry.merge("revision" => "old") }
+    lock = Pico::Lock.new({}, tools.merge("a" => { "source" => "s", "revision" => "1" }))
+    assert_equal [], lock.build_differences({ "a" => { "source" => "s", "revision" => "1" } })
+    assert_equal ["a: s 1 -> s 2"], lock.build_differences({ "a" => { "source" => "s", "revision" => "2" } })
+    assert_equal ["a: s 1 -> 無し"], lock.build_differences({})
+  end
+
   def test_differences
     lock = Pico::Lock.new({}, { "a" => { "source" => "s", "revision" => "1" } })
     assert_equal [], lock.differences({ "a" => { "source" => "s", "revision" => "1" } })

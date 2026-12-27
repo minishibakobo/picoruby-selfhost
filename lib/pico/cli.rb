@@ -110,7 +110,7 @@ module Pico
         lock = locked
         host_build.build(lock)
         VM.verify(host_build.vm(lock), lock, @shell)
-        differences = lock.differences(Lock.default.gems.merge(host_build.gems))
+        differences = lock.build_differences(host_build.gems)
         unless differences.empty?
           raise Error, "build に使った gem が pico.lock と違います。意図した変更なら pico lock を回してください\n  #{differences.join("\n  ")}"
         end
