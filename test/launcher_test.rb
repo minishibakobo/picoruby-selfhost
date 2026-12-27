@@ -30,7 +30,7 @@ class LauncherTest < PicoCase
   end
 
   def test_uses_the_version_of_the_project
-    write("pico.yml", "target: host\npicoruby: 9.8.7   # comment\n")
+    write("pico.yml", "picoruby: 9.8.7   # comment\n")
     rbenv("9.8.7")
     assert_equal [0, "rbenv-9.8.7 ROOT/lib/pico/main.rb help me"], launch
   end

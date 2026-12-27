@@ -5,36 +5,33 @@ module Pico
     USAGE = <<~TEXT
       使い方:
         pico new NAME               project を作る
-        pico run FILE [ARGS]        動かす (rp2040 / esp32 は FILE [SECONDS])
+        pico run FILE [ARGS]        動かす
         pico test [FILTER] [-j N]   テストを並列に回す
                                     run と test は --vm wasm / --vm esp32 でほかの VM を使う (run は FILE の前に書く)
         pico rake [ARGS]            Rakefile の task を picorake で回す
         pico console                picoirb を開く
         pico build                  build_config/host.rb や Gemfile を足した時に build する
         pico lock [PLUGIN]          pico.lock を書き直す。PLUGIN を付けると、その plugin を最新にする
-        pico flash                  板に焼く (rp2040 / esp32)
     TEXT
     LIB = File.expand_path(__dir__)
 
-    def initialize(shell: Shell.new, dir: Dir.pwd, env: ENV, platform: RUBY_PLATFORM)
+    def initialize(shell: Shell.new, dir: Dir.pwd, env: ENV)
       @shell = shell
       @dir = dir
       @env = env
-      @platform = platform
     end
 
     def run(argv)
       command, *args = argv
-      usage_error if %w[build console flash].include?(command) && !args.empty?
+      usage_error if %w[build console].include?(command) && !args.empty?
       case command
       when "new" then create(args)
       when "run" then run_file(args)
       when "test" then test(args)
       when "rake" then rake(args)
-      when "console" then host? ? console : target.console
-      when "build" then host? ? build : target.build
+      when "console" then console
+      when "build" then build
       when "lock" then lock(args)
-      when "flash" then host? ? raise(Error, "target host には焼く相手がありません") : target.flash
       when "help", "--help", "-h" then help
       else plugin(command, args)
       end
@@ -49,8 +46,6 @@ module Pico
 
     def usage_error = raise(Error.new(USAGE, 2))
     def project = @project ||= Project.find(@dir)
-    def host? = project.target == "host"
-    def target = Targets.for(project, @shell, env: @env, platform: @platform)
     def host_build = HostBuild.new(project, @shell)
 
     def create(args)
@@ -83,7 +78,6 @@ module Pico
       file, *rest = args
       usage_error if file.nil?
       return run_on(other_vm(name), file, rest) if other
-      return target.run(file, rest) unless host?
 
       path = File.expand_path(file, @dir)
       raise Error, "#{file} がありません" unless File.file?(path)
